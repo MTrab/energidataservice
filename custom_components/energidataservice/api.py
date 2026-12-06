@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-import json
+from asyncio import Lock
 from functools import partial
 from importlib import import_module
 from logging import getLogger
@@ -12,13 +12,11 @@ import homeassistant.util.dt as dt_util
 import voluptuous as vol
 from aiohttp import ClientError, ServerDisconnectedError
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_API_KEY, CONF_EMAIL
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later
-from pytz import timezone
 
 from .connectors import Connectors
 from .const import (
@@ -34,8 +32,6 @@ from .utils.regionhandler import RegionHandler
 
 RETRY_MINUTES = 5
 MAX_RETRY_MINUTES = 60
-
-CARNOT_UPDATE = datetime.timedelta(minutes=30)
 
 EMPTY_SCHEME = vol.All(cv.make_entity_service_schema({}))
 
@@ -55,7 +51,8 @@ class APIConnector:
     ) -> None:
         """Initialize Energi Data Service Connector."""
         self._connectors = None
-        self.forecasts = None
+        self._forecast_connector = None
+        self._forecast_lock = Lock()
         self.tariffs = None
         self.hass = hass
         self._version = version
@@ -85,11 +82,11 @@ class APIConnector:
         self.predictions_calculated = False
         self.predictions_currency = None
         self.connector_currency = "EUR"
-        self.forecast_currency = "EUR"
+        self.forecast_source = None
         self.listeners = []
         self.retry_unsubscribers = {}
         self.co2_update_listener = None
-        self.carnot_update_listener = None
+        self.forecast_update_listener = None
         self.is_unloading = False
 
         # Retry handling
@@ -102,18 +99,36 @@ class APIConnector:
         )
         self._tz = dt_util.get_default_time_zone()
         self._source = None
-        self.forecast = entry.options.get(CONF_ENABLE_FORECAST) or False
+        self.forecast = False
         self.tariff = entry.options.get(CONF_ENABLE_TARIFFS) or False
-        self._carnot_user = entry.options.get(CONF_EMAIL) or None
-        self._carnot_apikey = entry.options.get(CONF_API_KEY) or None
 
     async def initialize(self) -> None:
         """Initialize the API connectors."""
         self._connectors = Connectors(hass=self.hass)
         await self._connectors.load_connectors()
 
-        self.forecasts = Forecast(hass=self.hass)
-        await self.forecasts.load_modules()
+        if self._config.options.get(CONF_ENABLE_FORECAST):
+            provider = Forecast.selected_provider(self._config.options)
+            forecasts = Forecast(hass=self.hass)
+            await forecasts.load_modules()
+            module = forecasts.get_connectors(self._region.region).get(provider)
+            if module is None:
+                _LOGGER.warning(
+                    "Forecast provider %s is unavailable for %s",
+                    provider,
+                    self._region.region,
+                )
+            else:
+                self._forecast_connector = module.Connector(
+                    self._region,
+                    self._client,
+                    self._tz,
+                    self._config.options,
+                    self._version,
+                )
+                self.predictions_currency = module.DEFAULT_CURRENCY
+                self.forecast_source = module.SOURCE_NAME
+                self.forecast = True
 
         self.tariffs = Tariff(hass=self.hass)
         await self.tariffs.load_modules()
@@ -281,45 +296,42 @@ class APIConnector:
             _LOGGER.warning("Err.")
             self.retry_update(endpoint.module)
 
-    async def update_carnot(self, dt=None, request_module=None) -> None:  # type: ignore pylint: disable=unused-argument,invalid-name
-        """Update Carnot data if enabled."""
-        if self.forecast:
-            self.predictions_calculated = False
-            forecast_endpoint = await self.forecasts.get_endpoint(self._region.region)
-            forecast_module = await self.hass.async_add_executor_job(
-                import_module,
-                forecast_endpoint[0].namespace,
-                __name__.removesuffix(".api"),
-            )
-            carnot = forecast_module.Connector(
-                self._region, self._client, self._tz, self._version
-            )
-            self.predictions_currency = forecast_module.DEFAULT_CURRENCY
+    async def update_forecast(self) -> None:
+        """Refresh data from the configured forecast connector."""
+        if not self.forecast or self.is_unloading or self._forecast_lock.locked():
+            return
+
+        async with self._forecast_lock:
             try:
-                self.predictions = await carnot.async_get_forecast(
-                    self._carnot_apikey, self._carnot_user
-                )
+                predictions = await self._forecast_connector.async_get_forecast()
             except (ClientError, TimeoutError):
                 _LOGGER.warning(
-                    "Unable to fetch Carnot forecast; retrying at the next scheduled update"
+                    "Unable to fetch %s forecast; retrying at the next scheduled update",
+                    self.forecast_source,
                 )
+                predictions = None
 
-            if not isinstance(self.predictions, type(None)):
-                # Compare whole dates in local time - comparing day/month numbers
-                # breaks at month boundaries, and naive now() is in the system
-                # timezone (often UTC) while predictions are in local time.
-                first_day = (dt_util.now(self._tz) + datetime.timedelta(days=1)).date()
-                if self._tomorrow_valid:
-                    # Remove tomorrows predictions, as we have the actual values
-                    first_day += datetime.timedelta(days=1)
+            if self.is_unloading:
+                return
 
-                self.predictions[:] = (
-                    value
-                    for value in self.predictions
-                    if value.time.astimezone(self._tz).date() >= first_day
-                )
+            if predictions is None:
+                predictions = self.api_predictions
+            if predictions is None:
+                return
 
-                self.api_predictions = self.predictions
+            first_day = dt_util.now(self._tz).date() + datetime.timedelta(
+                days=2 if self._tomorrow_valid else 1
+            )
+            filtered = [
+                value
+                for value in predictions
+                if value.time.astimezone(self._tz).date() >= first_day
+            ]
+            self.api_predictions = (
+                filtered if len(filtered) != len(predictions) else predictions
+            )
+            self.predictions = self.api_predictions
+            self.predictions_calculated = False
 
     async def async_get_tariffs(self, dt=None, request_module=None) -> None:  # type: ignore pylint: disable=unused-argument,invalid-name
         """Get tariff data."""
@@ -430,7 +442,7 @@ class APIConnector:
             self.next_retry_delay,
         )
 
-        now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        now = datetime.datetime.now(datetime.UTC) + datetime.timedelta(
             minutes=self.next_retry_delay
         )
         _LOGGER.debug(

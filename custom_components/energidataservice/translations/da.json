@@ -36,18 +36,19 @@
                 },
                 "description": "Skal {name} i {country} vise AI genererede prognoser?"
             },
-            "carnot_credentials": {
-                "title": "API credentials for Carnot platform ({carnot_url})",
+            "forecast_credentials": {
+                "title": "API-oplysninger til {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
                     "api_key": "API-key"
                 },
-                "description": "Se mere på {carnot_url}"
+                "description": "Se mere på {forecast_url}"
             },
             "enable_extras": {
                 "title": "Aktiver ekstra services?",
                 "data": {
-                    "enable_forecast": "AI prognoser fra Carnot",
+                    "enable_forecast": "Elprisprognoser",
+                    "forecast_provider": "Prognoseudbyder",
                     "enable_tariffs": "Automatisk hent af tariff data"
                 },
                 "description": "Skal {name} i {country} gøre brug af nogle ekstra services?"
@@ -90,18 +91,19 @@
                 },
                 "description": "Should {name} in {country} show AI predicted prices for the next 7 days?"
             },
-            "carnot_credentials": {
-                "title": "API bruger oplysninger til Carnot ({carnot_url})",
+            "forecast_credentials": {
+                "title": "API-oplysninger til {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
                     "api_key": "API-key"
                 },
-                "description": "Se mere på {carnot_url}"
+                "description": "Se mere på {forecast_url}"
             },
             "enable_extras": {
                 "title": "Aktiver ekstra services?",
                 "data": {
-                    "enable_forecast": "AI prognoser fra Carnot",
+                    "enable_forecast": "Elprisprognoser",
+                    "forecast_provider": "Prognoseudbyder",
                     "enable_tariffs": "Automatisk hent af tariff data"
                 },
                 "description": "Skal {name} i {country} gøre brug af nogle ekstra services?"

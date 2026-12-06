@@ -41,8 +41,6 @@ ATTR_TARIFFS = "tariffs"
 ATTR_RESOLUTION_60MIN = True
 ATTR_RESOLUTION_15MIN = False
 
-CARNOT_URL = "https://www.carnot.dk"
-
 CONF_AREA = "area"
 CONF_COUNTRY = "country"
 CONF_CURRENCY_IN_CENT = "in_cent"
@@ -51,6 +49,7 @@ CONF_PRICETYPE = "pricetype"
 CONF_TEMPLATE = "cost_template"
 CONF_VAT = "vat"
 CONF_ENABLE_FORECAST = "enable_forecast"
+CONF_FORECAST_PROVIDER = "forecast_provider"
 CONF_ENABLE_HELPER_BEFORE = "enable_helper_before"
 CONF_ENABLE_HELPER_DURATION = "enable_helper_duration"
 CONF_ENABLE_TARIFFS = "enable_tariffs"

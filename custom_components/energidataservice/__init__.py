@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from logging import getLogger
 from random import randint
 
@@ -16,12 +16,12 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_utils
 
 from .api import APIConnector
-from .const import CONF_ENABLE_FORECAST, DOMAIN, STARTUP, UPDATE_EDS, UPDATE_EDS_5MIN
+from .const import DOMAIN, STARTUP, UPDATE_EDS, UPDATE_EDS_5MIN
 
 RETRY_MINUTES = 5
 MAX_RETRY_MINUTES = 60
 
-CARNOT_UPDATE = timedelta(minutes=30)
+FORECAST_UPDATE = timedelta(minutes=30)
 CO2_UPDATE = timedelta(hours=1)
 
 DEBUG = False
@@ -51,8 +51,6 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Energi Data Service from a config entry."""
-    _LOGGER.debug("Entry data: %s", entry.data)
-    _LOGGER.debug("Entry options: %s", entry.options)
     result = await _setup(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
@@ -100,8 +98,6 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             api.has_co2 = True
             break
 
-    use_forecast = entry.options.get(CONF_ENABLE_FORECAST) or False
-
     async def new_day(n):  # type: ignore pylint: disable=unused-argument, invalid-name
         """Handle data on new day."""
         _LOGGER.debug("New day function called")
@@ -128,7 +124,7 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "Prices for tomorrow is missing - trying to fetch data from API"
             )
             await api.update()
-            await api.update_carnot()
+            await api.update_forecast()
             await api.async_get_tariffs()
 
         api.today = api.api_today
@@ -160,20 +156,20 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         """Fetch new data for tomorrows prices at 13:00ish CET."""
         _LOGGER.debug("Getting latest dataset")
         await api.update()
-        await api.update_carnot()
+        await api.update_forecast()
         await api.async_get_tariffs()
 
         async_dispatcher_send(hass, UPDATE_EDS.format(entry.entry_id))
 
-    async def update_carnot(n):  # type: ignore pylint: disable=unused-argument, invalid-name
-        """Fetch new data from Carnot every 30 minutes."""
-        _LOGGER.debug("Getting latest Carnot forecast")
-        await api.update_carnot()
+    async def update_forecast(n):  # type: ignore pylint: disable=unused-argument, invalid-name
+        """Fetch new forecast data every 30 minutes."""
+        _LOGGER.debug("Getting latest forecast")
+        await api.update_forecast()
         if api.is_unloading:
             return
 
-        api.carnot_update_listener = async_call_later(
-            hass, CARNOT_UPDATE, update_carnot
+        api.forecast_update_listener = async_call_later(
+            hass, FORECAST_UPDATE, update_forecast
         )
         async_dispatcher_send(hass, UPDATE_EDS.format(entry.entry_id))
 
@@ -183,11 +179,11 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             api.co2_update_listener()
             api.co2_update_listener = None
 
-    def stop_carnot_updates() -> None:
-        """Cancel pending Carnot callback."""
-        if api.carnot_update_listener is not None:
-            api.carnot_update_listener()
-            api.carnot_update_listener = None
+    def stop_forecast_updates() -> None:
+        """Cancel pending forecast callback."""
+        if api.forecast_update_listener is not None:
+            api.forecast_update_listener()
+            api.forecast_update_listener = None
 
     try:
         await get_new_data(0)
@@ -223,9 +219,9 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # async_call_later(hass, timedelta(seconds=1), refresh_co2_data)
     await refresh_co2_data(0)
 
-    if use_forecast:
-        api.carnot_update_listener = async_call_later(
-            hass, CARNOT_UPDATE, update_carnot
+    if api.forecast:
+        api.forecast_update_listener = async_call_later(
+            hass, FORECAST_UPDATE, update_forecast
         )
 
     api.listeners.append(update_new_day)
@@ -233,6 +229,6 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     api.listeners.append(update_5min)
     api.listeners.append(update_tomorrow)
     api.listeners.append(stop_co2_updates)
-    api.listeners.append(stop_carnot_updates)
+    api.listeners.append(stop_forecast_updates)
 
     return True

@@ -16,7 +16,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_API_KEY, CONF_EMAIL, CONF_NAME
+from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -363,8 +363,6 @@ class EnergidataserviceSensor(SensorEntity):
         self._cent = config.options.get(CONF_CURRENCY_IN_CENT) or False
         self._forecast = config.options.get(CONF_ENABLE_FORECAST) or False
         self._tariff = config.options.get(CONF_ENABLE_TARIFFS) or False
-        self._carnot_user = config.options.get(CONF_EMAIL) or None
-        self._carnot_apikey = config.options.get(CONF_API_KEY) or None
         self._area = region.description
         self._currency = hass.config.currency
         self._price_type = config.options.get(CONF_PRICETYPE) or config.data.get(
@@ -466,7 +464,7 @@ class EnergidataserviceSensor(SensorEntity):
 
         # If predictions is enabled but no data exists, fetch dataset
         if self._api.forecast and self._api.api_predictions is None:
-            await self._api.update_carnot()
+            await self._api.update_forecast()
 
         # Build calculated lists from one consistent set of raw API data. If an API
         # refresh replaces a source while calculation runs in the executor, retry
@@ -707,7 +705,7 @@ class EnergidataserviceSensor(SensorEntity):
                             self.predictions, self._attr_suggested_display_precision
                         ),
                         ATTR_ATTRIBUTION: f"Data sourced from {self._api.source} "
-                        "and forecast from Carnot",
+                        f"and forecast from {self._api.forecast_source}",
                     }
                 )
 
