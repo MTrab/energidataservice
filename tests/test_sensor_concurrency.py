@@ -200,57 +200,50 @@ def test_format_list_does_not_mutate_shared_api_data() -> None:
     assert formatted[0].price == pytest.approx(RAW_PRICE * CONVERSION_FACTOR)
 
 
-def test_price_breakdown_contains_every_component() -> None:
-    """The exposed components must reproduce the calculated total."""
+@pytest.mark.parametrize("use_cent", [False, True], ids=["currency", "cent"])
+def test_price_breakdown_contains_every_component(use_cent: bool) -> None:
+    """Expose the total and every component in the selected denomination."""
     hass = ControlledHass()
     raw_today = _raw_data(100)
     sensor = _sensor(hass, raw_today)
     sensor._currency = "EUR"
+    sensor._cent = use_cent
     sensor._vat = 0.25
     sensor._calculate_breakdown = MethodType(
         EnergidataserviceSensor._calculate_breakdown, sensor
     )
     sensor._cost_template = SimpleNamespace(async_render=lambda **_: 0.01)
+    system_tariffs = {
+        "transmissions_nettarif": 0.03,
+        "systemtarif": 0.09,
+        "elafgift": 0.05,
+    }
+    owner_tariff = {str(hour): 0.2 for hour in range(24)}
     sensor._api.tariff_data = {
-        "additional_tariffs": {"systemtarif": 0.09, "elafgift": 0.05},
+        "additional_tariffs": system_tariffs,
         "status": 200,
-        "tariffs": {str(hour): 0.2 for hour in range(24)},
+        "tariffs": owner_tariff,
     }
     sensor._api.tariff_connector = SimpleNamespace(
-        get_dated_system_tariff=lambda _: {"systemtarif": 0.09, "elafgift": 0.05},
-        get_dated_tariff=lambda _: {str(hour): 0.2 for hour in range(24)},
+        get_dated_system_tariff=lambda _: system_tariffs,
+        get_dated_tariff=lambda _: owner_tariff,
     )
 
     prices, breakdown = sensor._format_list_with_breakdown(raw_today)
 
-    item = breakdown[0]
-    assert item == {
+    multiplier = 100 if use_cent else 1
+    assert breakdown[0] == {
         "hour": raw_today[0].time,
-        "price": 0.562,
-        "spot_price": 0.1,
-        "chargeowner_tariff": 0.2,
-        "systemtarif": 0.09,
-        "elafgift": 0.05,
-        "additional_cost": 0.01,
-        "vat": 0.113,
+        "price": 0.60 * multiplier,
+        "spot_price": 0.10 * multiplier,
+        "chargeowner_tariff": 0.20 * multiplier,
+        "transmissions_nettarif": 0.03 * multiplier,
+        "systemtarif": 0.09 * multiplier,
+        "elafgift": 0.05 * multiplier,
+        "additional_cost": 0.01 * multiplier,
+        "vat": 0.12 * multiplier,
     }
-    assert prices[0].price == pytest.approx(0.5625)
-
-
-def test_price_breakdown_uses_cent_for_all_components() -> None:
-    """Cent display must be applied consistently to the whole breakdown."""
-    sensor = _sensor(ControlledHass(), _raw_data(100))
-    sensor._currency = "EUR"
-    sensor._cent = True
-    sensor._calculate_breakdown = MethodType(
-        EnergidataserviceSensor._calculate_breakdown, sensor
-    )
-    sensor._cost_template = SimpleNamespace(async_render=lambda **_: 0)
-
-    components = sensor._calculate_breakdown(100)
-
-    assert components["spot_price"] == pytest.approx(10)
-    assert components["total"] == pytest.approx(10)
+    assert prices[0].price == pytest.approx(0.60 * multiplier)
 
 
 @pytest.mark.asyncio
