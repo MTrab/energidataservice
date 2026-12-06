@@ -20,3 +20,11 @@ For providers that need credentials, define `config_schema(options)` and
 Carnot supports DK1 and DK2. It returns spot price predictions in DKK per MWh from
 `https://whale-app-dquqw.ondigitalocean.app/openapi/get_predict`. Requests use the
 `apikey` and `username` headers with credentials from [Carnot](https://www.carnot.dk).
+
+## Grønnere Elforbrug
+
+Grønnere Elforbrug supports DK1 and DK2 and requires no API key. The
+[Spotprisprognose feed](https://raw.githubusercontent.com/solmoller/Spotprisprognose/main/prognose.json)
+provides hourly spot price forecasts in EUR per MWh before VAT. Timestamps are
+in UTC. The integration converts them to the local time zone and applies the
+configured VAT and additional costs.
