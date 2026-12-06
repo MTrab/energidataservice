@@ -4,7 +4,7 @@
 
 Energi Data Service for Home Assistant integrates Day Ahead spotprices for electricity, from the Energi Data Service API and provides fallback to Nord Pool if Energi Data Service for some reason does not have the given region.
 
-The integration adds posibility to get a 5 day price forecast for the next week thru [Carnot.dk](https://carnot.dk) and also supports automatic pull and addition of tariffs to the price by selecting your charge owner (net operator, and only supported for the regions listed [HERE](#supported-countries-and-functions))
+The integration supports price forecasts from Carnot and Grønnere Elforbrug for DK1 and DK2. It also supports automatic tariff data for selected [regions](#supported-countries-and-functions).
 
 For additional Tips & Tricks, see the [wiki pages](https://github.com/MTrab/energidataservice/wiki) - this includes examples on how to [display prices in ApexChart](https://github.com/MTrab/energidataservice/wiki/Displaying-prices-in-Apexchart-card) and [some template examples](https://github.com/MTrab/energidataservice/wiki/How-to-add-costs-of-subscription-and-delivery%3F).
 
@@ -67,8 +67,8 @@ Add "Energi Data Service" integration *(If it doesn't show, try CTRL+F5 to force
 
 ### __Enable extra services__
 _This is only available for your country and region selections and number of available services may differ as well)_
-* AI forecasts from Carnot
-  * AI generated price forecasts for your selected region, provided by Carnot (requires registration and API key from Carnot - this is free of charge)
+* Price forecasts
+  * Choose one forecast provider for your region. [Carnot](https://carnot.dk) requires a free account and API key. [Grønnere Elforbrug](https://github.com/solmoller/Spotprisprognose) provides hourly forecasts without an API key.
 * Automatically fetch tariff data
   * Automatically fetch and add tariffs for your country/region selection
 
@@ -114,7 +114,7 @@ tomorrow_min | Lowest price of tomorrow, as an object containing the hour and th
 tomorrow_max | Highest price of tomorrow, as an object containing the hour and the price | Will be empty if tomorrow_valid is false
 tomorrow_mean | Mean price of tomorrow, as an object containing the hour and the price | Will be empty if tomorrow_valid is false
 attribution | Attribution as to where the data origins |
-forecast | Objects containing the forecast data in timestamp/price format | Only available if Carnot was selected during configuration
+forecast | Objects containing the forecast data in timestamp/price format | Only available when price forecasts are enabled and forecast data is available
 net_operator | The net operator selected for automatic tariff data | Only available if Automatic Tariff Data was selected during configuration
 tariffs | Object containing all tariffs used in calculations. additional_tariffs is added to all hours. tariffs is an array containing hourly tariffs | Only available if Automatic Tariff Data was selected during configuration
 
