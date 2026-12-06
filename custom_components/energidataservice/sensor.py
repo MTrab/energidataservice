@@ -669,21 +669,16 @@ class EnergidataserviceSensor(SensorEntity):
         """Get price for current hour."""
         if self._api.today:
             self._current_price_breakdown = None
-            for index, dataset in enumerate(self._api.today):
-                if dataset.time.hour != dt_utils.now().hour:
-                    continue
+            now = dt_utils.as_utc(dt_utils.now())
+            is_hourly = self._config.options.get(
+                CONF_RESOLUTION,
+                self._config.data.get(CONF_RESOLUTION, True),
+            )
+            interval_length = timedelta(hours=1) if is_hourly else timedelta(minutes=15)
 
-                if (
-                    dataset.time.hour == dt_utils.now().hour
-                    and len(self._api.today) == 24
-                ) or (
-                    dataset.time.minute <= dt_utils.now().minute
-                    and (
-                        (dataset.time + timedelta(minutes=15)).minute
-                        > dt_utils.now().minute
-                        or (dataset.time + timedelta(minutes=15)).minute == 0
-                    )
-                ):
+            for index, dataset in enumerate(self._api.today):
+                start = dt_utils.as_utc(dataset.time)
+                if start <= now < start + interval_length:
                     self._attr_native_value = dataset.price
                     self._current_price_breakdown = self._price_breakdown_today[index]
                     _LOGGER.debug(

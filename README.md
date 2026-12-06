@@ -1,4 +1,4 @@
-[![Current Release](https://img.shields.io/github/release/mtrab/energidataservice/all.svg?style=plastic)](https://github.com/mtrab/energidataservice/releases) [![Github All Releases](https://img.shields.io/github/downloads/mtrab/energidataservice/total.svg?style=plastic)](https://github.com/mtrab/energidataservice/releases) [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=plastic)](https://github.com/hacs/integration)
+[![Current Release](https://img.shields.io/github/release/mtrab/energidataservice/all.svg?style=plastic)](https://github.com/mtrab/energidataservice/releases) [![Github All Releases](https://img.shields.io/github/downloads/mtrab/energidataservice/total.svg?style=plastic)](https://github.com/mtrab/energidataservice/releases) [![Listed in the Home Assistant Marketplace](https://img.shields.io/badge/Marketplace-Listed-41BDF5.svg?style=plastic)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MTrab&repository=energidataservice&category=integration)
 
 <a href="https://www.buymeacoffee.com/mtrab" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: 41px !important;width: 174px !important;box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;-webkit-box-shadow: 0px 3px 2px 0px rgba(190, 190, 190, 0.5) !important;" ></a>
 
@@ -20,13 +20,14 @@ For additional Tips & Tricks, see the [wiki pages](https://github.com/MTrab/ener
 
 # Installation:
 
-### Option 1 (easy) - HACS:
+### Option 1 (easy) - Marketplace
 
-- Ensure that HACS is installed.
-- Search for and install the "Energi Data Service" integration (or click the blue button below, to take you there directly).
-- Restart Home Assistant.
+Requires Home Assistant 2026.11 or later.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MTrab&repository=energidataservice)
+- Open **Settings > Marketplace** and search for **Energi Data Service**, or use the button below.
+- Install the integration and restart Home Assistant.
+
+[![Open Energi Data Service in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MTrab&repository=energidataservice&category=integration)
 
 ### Option 2 - Manual installation:
 
