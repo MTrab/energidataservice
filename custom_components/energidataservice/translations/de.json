@@ -35,18 +35,19 @@
                 },
                 "description": "Sollte {name} in {country} die von der KI vorhergesagten Preise für die nächsten 7 Tage anzeigen?"
             },
-            "carnot_credentials": {
-                "title": "API-Anmeldeinformationen für die Carnot-Plattform ({carnot_url})",
+            "forecast_credentials": {
+                "title": "API-Anmeldeinformationen für {provider} ({forecast_url})",
                 "data": {
                     "email": "E-Mail",
                     "api_key": "API-Schlüssel"
                 },
-                "description": "Siehe {carnot_url}"
+                "description": "Siehe {forecast_url}"
             },
             "enable_extras": {
                 "title": "Zusätzliche Dienste aktivieren?",
                 "data": {
-                    "enable_forecast": "KI-Prognosen von Carnot",
+                    "enable_forecast": "Strompreisprognosen",
+                    "forecast_provider": "Prognoseanbieter",
                     "enable_tariffs": "Tarifdaten automatisch abrufen"
                 },
                 "description": "Sollte {name} in {country} zusätzliche Dienste nutzen?"
@@ -88,18 +89,19 @@
                 },
                 "description": "Sollte {name} in {country} die von der KI vorhergesagten Preise für die nächsten 7 Tage anzeigen?"
             },
-            "carnot_credentials": {
-                "title": "API-Anmeldeinformationen für die Carnot-Plattform ({carnot_url})",
+            "forecast_credentials": {
+                "title": "API-Anmeldeinformationen für {provider} ({forecast_url})",
                 "data": {
                     "email": "E-Mail",
                     "api_key": "API-Schlüssel"
                 },
-                "description": "Siehe {carnot_url}"
+                "description": "Siehe {forecast_url}"
             },
             "enable_extras": {
                 "title": "Zusätzliche Dienste aktivieren?",
                 "data": {
-                    "enable_forecast": "AI Vorhersage von Carnot",
+                    "enable_forecast": "Strompreisprognosen",
+                    "forecast_provider": "Prognoseanbieter",
                     "enable_tariffs": "Tarifdaten automatisch abrufen"
                 },
                 "description": "Sollte {name} in {country} zusätzliche Dienste nutzen?"

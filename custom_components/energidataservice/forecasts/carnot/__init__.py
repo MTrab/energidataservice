@@ -6,7 +6,9 @@ from datetime import datetime
 from logging import getLogger
 
 import homeassistant.util.dt as dt_util
+import voluptuous as vol
 from aiohttp import ClientTimeout
+from homeassistant.const import CONF_API_KEY, CONF_EMAIL
 
 from ...const import INTERVAL
 from .regions import REGIONS
@@ -16,11 +18,20 @@ _LOGGER = getLogger(__name__)
 BASE_URL = "https://whale-app-dquqw.ondigitalocean.app/openapi/get_predict"
 
 SOURCE_NAME = "Carnot"
+CONFIG_URL = "https://www.carnot.dk"
 DEFAULT_CURRENCY = "DKK"
 DEFAULT_UNIT = "MWh"
 REQUEST_TIMEOUT = ClientTimeout(total=30)
 
 __all__ = ["REGIONS", "Connector", "DEFAULT_CURRENCY", "DEFAULT_UNIT"]
+
+
+def config_schema(options) -> dict:
+    """Return the fields required to configure Carnot."""
+    return {
+        vol.Required(CONF_EMAIL, default=options.get(CONF_EMAIL) or None): str,
+        vol.Required(CONF_API_KEY, default=options.get(CONF_API_KEY) or None): str,
+    }
 
 
 def prepare_data(indata, tz) -> list | None:  # pylint: disable=invalid-name
@@ -51,19 +62,23 @@ class Connector:
         regionhandler,
         client,
         tz,
+        options,
         version,  # pylint: disable=invalid-name
     ) -> None:
         """Init API connection to Carnot."""
         self.regionhandler = regionhandler
         self.client = client
-        self._result = {}
+        self._options = options
         self._tz = tz
         self._version = version
 
-    async def async_get_forecast(self, apikey: str, email: str) -> list | None:
+    async def async_get_forecast(self) -> list | None:
         """Fetch forecast data from API."""
-        self._result = None
-        headers = self._header(apikey, email, self._version)
+        headers = self._header(
+            self._options.get(CONF_API_KEY),
+            self._options.get(CONF_EMAIL),
+            self._version,
+        )
         url = self._prepare_url(BASE_URL)
         _LOGGER.debug(
             "Request for '%s' at Carnot API URL: '%s'",
@@ -84,15 +99,11 @@ class Connector:
                 )
             elif resp.status == 200:
                 res = await resp.json()
-                self._result = res["predictions"]
+                return prepare_data(res["predictions"], self._tz)
             else:
                 _LOGGER.error("API returned error %s", str(resp.status))
 
-        return (
-            prepare_data(self._result, self._tz)
-            if not isinstance(self._result, type(None))
-            else None
-        )
+        return None
 
     @staticmethod
     def _header(apikey: str, email: str, version) -> dict:

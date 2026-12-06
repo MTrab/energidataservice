@@ -9,6 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, patch
 
 from aiohttp import ClientError, ConnectionTimeoutError, ServerDisconnectedError
+from homeassistant.const import CONF_API_KEY, CONF_EMAIL
 from homeassistant.exceptions import ConfigEntryNotReady
 
 import custom_components.energidataservice as integration
@@ -23,21 +24,13 @@ from custom_components.energidataservice.forecasts.carnot import (
 def _forecast_api():
     """Create an API connector with a mocked forecast endpoint."""
     forecast = AsyncMock()
-    module = SimpleNamespace(
-        Connector=Mock(return_value=forecast), DEFAULT_CURRENCY="DKK"
-    )
     api = object.__new__(APIConnector)
     api.forecast = True
-    api.forecasts = SimpleNamespace(
-        get_endpoint=AsyncMock(return_value=[SimpleNamespace(namespace="test")])
-    )
-    api.hass = SimpleNamespace(async_add_executor_job=AsyncMock(return_value=module))
-    api._region = SimpleNamespace(region="DK1")
-    api._client = Mock()
+    api._forecast_connector = forecast
+    api._forecast_lock = asyncio.Lock()
+    api.forecast_source = "Test provider"
+    api.is_unloading = False
     api._tz = UTC
-    api._version = "test"
-    api._carnot_apikey = "test-key"
-    api._carnot_user = "test-user"
     api._tomorrow_valid = False
     api.predictions = None
     api.api_predictions = None
@@ -63,7 +56,7 @@ class ForecastFailureTests(IsolatedAsyncioTestCase):
         ):
             with self.subTest(error=type(error).__name__):
                 self.forecast.async_get_forecast.side_effect = error
-                await self.api.update_carnot()
+                await self.api.update_forecast()
                 self.assertEqual(self.api.today, [1])
                 self.assertIs(self.api.today, self.api.api_today)
                 self.assertIsNone(self.api.api_predictions)
@@ -72,17 +65,17 @@ class ForecastFailureTests(IsolatedAsyncioTestCase):
         """A later successful request must publish its forecast."""
         predictions = [SimpleNamespace(time=datetime.now(UTC) + timedelta(days=2))]
         self.forecast.async_get_forecast.side_effect = [TimeoutError(), predictions]
-        await self.api.update_carnot()
-        await self.api.update_carnot()
+        await self.api.update_forecast()
+        await self.api.update_forecast()
         self.assertIs(self.api.api_predictions, predictions)
 
     async def test_timeout_preserves_cached_forecast(self) -> None:
         """Keep the previous forecast when the request fails."""
         cached = [SimpleNamespace(time=datetime.now(UTC) + timedelta(days=2))]
-        self.api.predictions = cached
+        self.api.predictions = [SimpleNamespace(time=cached[0].time)]
         self.api.api_predictions = cached
         self.forecast.async_get_forecast.side_effect = TimeoutError()
-        await self.api.update_carnot()
+        await self.api.update_forecast()
         self.assertIs(self.api.api_predictions, cached)
         self.assertEqual(len(cached), 1)
 
@@ -90,7 +83,28 @@ class ForecastFailureTests(IsolatedAsyncioTestCase):
         """Home Assistant must still be able to cancel an in-flight fetch."""
         self.forecast.async_get_forecast.side_effect = asyncio.CancelledError()
         with self.assertRaises(asyncio.CancelledError):
-            await self.api.update_carnot()
+            await self.api.update_forecast()
+
+    async def test_unload_during_overlapping_forecast_updates(self) -> None:
+        """A second trigger must not fetch or publish during an in-flight update."""
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def fetch_forecast():
+            started.set()
+            await release.wait()
+            return [SimpleNamespace(time=datetime.now(UTC) + timedelta(days=2))]
+
+        self.forecast.async_get_forecast.side_effect = fetch_forecast
+        update = asyncio.create_task(self.api.update_forecast())
+        await started.wait()
+        await self.api.update_forecast()
+        self.api.is_unloading = True
+        release.set()
+        await update
+
+        self.forecast.async_get_forecast.assert_awaited_once()
+        self.assertIsNone(self.api.api_predictions)
 
 
 class SetupRetryTests(IsolatedAsyncioTestCase):
@@ -110,7 +124,8 @@ class SetupRetryTests(IsolatedAsyncioTestCase):
             _connectors=SimpleNamespace(get_connectors=Mock(return_value=[])),
             _region=SimpleNamespace(region="DK1"),
             update=AsyncMock(),
-            update_carnot=AsyncMock(),
+            update_forecast=AsyncMock(),
+            forecast=True,
             async_get_tariffs=AsyncMock(),
             updateco2=AsyncMock(),
             cancel_retry_updates=Mock(),
@@ -167,9 +182,9 @@ class SetupRetryTests(IsolatedAsyncioTestCase):
             """Run the real forecast error handler with a failing request."""
             api, forecast = _forecast_api()
             forecast.async_get_forecast.side_effect = TimeoutError()
-            await api.update_carnot()
+            await api.update_forecast()
 
-        self.api.update_carnot.side_effect = failed_forecast
+        self.api.update_forecast.side_effect = failed_forecast
         self.assertTrue(await integration._setup(self.hass, self.entry))
         self.assertIs(self.hass.data[DOMAIN][self.entry.entry_id], self.api)
         self.api.async_get_tariffs.assert_awaited_once()
@@ -177,7 +192,7 @@ class SetupRetryTests(IsolatedAsyncioTestCase):
         self.schedule.reset_mock()
         await callback(None)
         self.schedule.assert_called_once_with(
-            self.hass, integration.CARNOT_UPDATE, callback
+            self.hass, integration.FORECAST_UPDATE, callback
         )
         started = asyncio.Event()
         release = asyncio.Event()
@@ -188,7 +203,7 @@ class SetupRetryTests(IsolatedAsyncioTestCase):
             await release.wait()
             await failed_forecast()
 
-        self.api.update_carnot.side_effect = delayed_forecast
+        self.api.update_forecast.side_effect = delayed_forecast
         self.schedule.reset_mock()
         update = asyncio.create_task(callback(None))
         await started.wait()
@@ -209,9 +224,18 @@ class CarnotRequestTests(IsolatedAsyncioTestCase):
         context = AsyncMock()
         context.__aenter__.return_value = response
         client = SimpleNamespace(get=Mock(return_value=context))
-        connector = Connector(SimpleNamespace(region="DK1"), client, UTC, "test")
+        connector = Connector(
+            SimpleNamespace(region="DK1"),
+            client,
+            UTC,
+            {CONF_API_KEY: "test-key", CONF_EMAIL: "test-user"},
+            "test",
+        )
         with self.assertRaises(TimeoutError):
-            await connector.async_get_forecast("test-key", "test-user")
+            await connector.async_get_forecast()
+        headers = client.get.call_args.kwargs["headers"]
+        self.assertEqual(headers["apikey"], "test-key")
+        self.assertEqual(headers["username"], "test-user")
         self.assertEqual(client.get.call_args.kwargs["timeout"], REQUEST_TIMEOUT)
         self.assertEqual(REQUEST_TIMEOUT.total, 30)
         context.__aexit__.assert_awaited_once()

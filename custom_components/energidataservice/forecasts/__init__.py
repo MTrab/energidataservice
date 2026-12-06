@@ -2,17 +2,11 @@
 
 from __future__ import annotations
 
-import importlib
-from asyncio import get_running_loop
-from collections import namedtuple
-from genericpath import isdir
-from logging import getLogger
-from os import listdir
-from posixpath import dirname
+from importlib import import_module
+from pathlib import Path
+from types import ModuleType
 
-from ..const import CURRENCY_LIST, REGIONS
-
-_LOGGER = getLogger(__name__)
+from ..const import CONF_FORECAST_PROVIDER
 
 
 class Forecast:
@@ -20,52 +14,31 @@ class Forecast:
 
     def __init__(self, hass):
         """Initialize forecast handler."""
-
         self.hass = hass
-        self._forecasts = []
+        self._forecasts: dict[str, ModuleType] = {}
 
     async def load_modules(self) -> None:
         """Load available modules."""
-        loop = get_running_loop()
-        modules = await loop.run_in_executor(None, listdir, f"{dirname(__file__)}")
-        for module in sorted(modules):
-            mod_path = f"{dirname(__file__)}/{module}"
-            if (
-                isdir(mod_path)
-                and not module.endswith("__pycache__")
-                and not mod_path.endswith(".disabled")
-            ):
-                Endpoint = namedtuple("Endpoint", "module namespace regions")
-                _LOGGER.debug("Adding module %s", module)
-                api_ns = f".{module}"
+        self._forecasts = await self.hass.async_add_executor_job(self._load_modules)
 
-                mod = await self.hass.async_add_executor_job(
-                    importlib.import_module, api_ns, __name__
-                )
-                con = Endpoint(module, f".forecasts{api_ns}", mod.REGIONS)
+    @staticmethod
+    def _load_modules() -> dict[str, ModuleType]:
+        """Discover and import forecast connectors in the executor."""
+        return {
+            path.name: import_module(f".{path.name}", __name__)
+            for path in sorted(Path(__file__).parent.iterdir())
+            if path.name.isidentifier() and (path / "__init__.py").is_file()
+        }
 
-                if hasattr(mod, "EXTRA_REGIONS"):
-                    REGIONS.update(mod.EXTRA_REGIONS)
+    def get_connectors(self, region: str) -> dict[str, ModuleType]:
+        """Get the connectors available for this region."""
+        return {
+            name: module
+            for name, module in self._forecasts.items()
+            if region in module.REGIONS
+        }
 
-                if hasattr(mod, "EXTRA_CURRENCIES"):
-                    CURRENCY_LIST.update(mod.EXTRA_CURRENCIES)
-
-                self._forecasts.append(con)
-
-    @property
-    def forecast_endpoints(self) -> list:
-        """Return valid forecast endpoints."""
-        return self._forecasts
-
-    async def get_endpoint(self, region: str) -> list:
-        """Get endpoint(s) of a specific zone."""
-        endpoints = []
-
-        await self.load_modules()
-
-        for endpoint in self._forecasts:
-            if region in endpoint.regions:
-                ForecastEndpoint = namedtuple("Forecast", "module namespace")
-                endpoints.append(ForecastEndpoint(endpoint.module, endpoint.namespace))
-
-        return endpoints
+    @staticmethod
+    def selected_provider(options) -> str:
+        """Get the selected provider, defaulting to Carnot for existing entries."""
+        return options.get(CONF_FORECAST_PROVIDER, "carnot")

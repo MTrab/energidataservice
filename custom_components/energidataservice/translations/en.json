@@ -37,18 +37,19 @@
                 },
                 "description": "Should {name} in {country} show AI predicted prices for the next 7 days?"
             },
-            "carnot_credentials": {
-                "title": "API credentials for Carnot platform ({carnot_url})",
+            "forecast_credentials": {
+                "title": "API credentials for {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
                     "api_key": "API-key"
                 },
-                "description": "See {carnot_url}"
+                "description": "See {forecast_url}"
             },
             "enable_extras": {
                 "title": "Enable extra services?",
                 "data": {
-                    "enable_forecast": "AI forecasts from Carnot",
+                    "enable_forecast": "Price forecasts",
+                    "forecast_provider": "Forecast provider",
                     "enable_tariffs": "Automatically fetch tariff data"
                 },
                 "description": "Should {name} in {country} make use of extra services?"
@@ -92,18 +93,19 @@
                 },
                 "description": "Should {name} in {country} show AI predicted prices for the next 7 days?"
             },
-            "carnot_credentials": {
-                "title": "API credentials for Carnot platform ({carnot_url})",
+            "forecast_credentials": {
+                "title": "API credentials for {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
                     "api_key": "API-key"
                 },
-                "description": "See {carnot_url}"
+                "description": "See {forecast_url}"
             },
             "enable_extras": {
                 "title": "Enable extra services?",
                 "data": {
-                    "enable_forecast": "AI forecasts from Carnot",
+                    "enable_forecast": "Price forecasts",
+                    "forecast_provider": "Forecast provider",
                     "enable_tariffs": "Automatically fetch tariff data"
                 },
                 "description": "Should {name} in {country} make use of extra services?"

@@ -8,10 +8,14 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_API_KEY, CONF_EMAIL, CONF_NAME
+from homeassistant.const import CONF_NAME
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+)
 
 from ..const import (
-    ATTR_RESOLUTION_15MIN,
     ATTR_RESOLUTION_60MIN,
     CONF_AREA,
     CONF_COUNTRY,
@@ -21,6 +25,7 @@ from ..const import (
     CONF_ENABLE_TARIFFS,
     CONF_FIXED_PRICE_VALUE,
     CONF_FIXED_PRICE_VAT,
+    CONF_FORECAST_PROVIDER,
     CONF_PRICETYPE,
     CONF_RESOLUTION,
     CONF_TARIFF_CHARGE_OWNER,
@@ -28,6 +33,7 @@ from ..const import (
     CONF_VAT,
     UNIT_TO_MULTIPLIER,
 )
+from ..forecasts import Forecast
 from .regionhandler import RegionHandler
 from .tariffhandler import TariffHandler
 
@@ -176,60 +182,45 @@ def energidataservice_config_option_info_schema(options: ConfigEntry = {}) -> di
     return schema
 
 
-def energidataservice_config_option_extras(
-    options: ConfigEntry = {}, selections: list = ["ALL"]
-) -> dict:
-    """Return a schema for enabling forecasts."""
-    _LOGGER.debug(options)
-
-    if "ALL" in selections:
-        selections = ["forecast", "tariff"]
-
-    if not options:
-        options = {
-            CONF_ENABLE_FORECAST: False,
-            CONF_ENABLE_TARIFFS: False,
-        }
+async def energidataservice_config_option_extras(hass, options) -> dict:
+    """Return extras available for the selected region."""
+    region = RegionHandler.description_to_region(options.get(CONF_AREA))
+    forecasts = Forecast(hass)
+    await forecasts.load_modules()
+    connectors = forecasts.get_connectors(region)
+    chargeowners = await TariffHandler.get_chargeowners(region, hass)
 
     schema = {}
+    if connectors:
+        schema[
+            vol.Required(
+                CONF_ENABLE_FORECAST, default=options.get(CONF_ENABLE_FORECAST) or False
+            )
+        ] = bool
 
-    if "forecast" in selections:
-        schema.update(
-            {
-                vol.Required(
-                    CONF_ENABLE_FORECAST,
-                    default=options.get(CONF_ENABLE_FORECAST) or False,
-                ): bool
-            }
+    if len(connectors) > 1:
+        selected = Forecast.selected_provider(options)
+        schema[
+            vol.Required(
+                CONF_FORECAST_PROVIDER,
+                default=selected if selected in connectors else next(iter(connectors)),
+            )
+        ] = SelectSelector(
+            SelectSelectorConfig(
+                options=[
+                    SelectOptionDict(value=name, label=module.SOURCE_NAME)
+                    for name, module in connectors.items()
+                ]
+            )
         )
 
-    if "tariff" in selections:
-        schema.update(
-            {
-                vol.Required(
-                    CONF_ENABLE_TARIFFS,
-                    default=options.get(CONF_ENABLE_TARIFFS) or False,
-                ): bool
-            }
-        )
+    if chargeowners:
+        schema[
+            vol.Required(
+                CONF_ENABLE_TARIFFS, default=options.get(CONF_ENABLE_TARIFFS) or False
+            )
+        ] = bool
 
-    _LOGGER.debug("Schema: %s", schema)
-    return schema
-
-
-def energidataservice_config_option_carnot_credentials(
-    options: ConfigEntry = {},
-) -> dict:
-    """Return a schema for Carnot credentials."""
-    if not options:
-        options = {CONF_EMAIL: None, CONF_API_KEY: None}
-
-    schema = {
-        vol.Required(CONF_EMAIL, default=options.get(CONF_EMAIL) or None): str,
-        vol.Required(CONF_API_KEY, default=options.get(CONF_API_KEY) or None): str,
-    }
-
-    _LOGGER.debug("Schema: %s", schema)
     return schema
 
 
@@ -238,7 +229,6 @@ async def energidataservice_config_option_tariff_settings(
     options: ConfigEntry = None,
 ) -> dict:
     """Return a schema for Eloverblik API configuration."""
-    _LOGGER.debug("EDS options: %s", options)
     if options is None:
         options = {CONF_TARIFF_CHARGE_OWNER: None}
 

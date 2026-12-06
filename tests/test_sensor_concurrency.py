@@ -8,7 +8,11 @@ from types import MethodType, SimpleNamespace
 import pytest
 from homeassistant.util import dt as dt_utils
 
-from custom_components.energidataservice.const import CONF_RESOLUTION, INTERVAL
+from custom_components.energidataservice.const import (
+    ATTR_ATTRIBUTION,
+    CONF_RESOLUTION,
+    INTERVAL,
+)
 from custom_components.energidataservice.sensor import EnergidataserviceSensor
 
 RAW_PRICE = 109.565
@@ -217,6 +221,7 @@ async def test_tomorrow_and_forecast_are_calculated_from_raw_sources() -> None:
     sensor._api.api_predictions = predictions_source
     sensor._api.predictions = predictions_source
     sensor._api.forecast = True
+    sensor._api.forecast_source = "Public Forecast"
     sensor._forecast = True
     sensor.async_write_ha_state = lambda: None
 
@@ -227,3 +232,7 @@ async def test_tomorrow_and_forecast_are_calculated_from_raw_sources() -> None:
     assert sensor._api.predictions_calculated is True
     assert sensor._api.tomorrow[0].price == pytest.approx(82.4 * CONVERSION_FACTOR)
     assert sensor._api.predictions[0].price == pytest.approx(76.3 * CONVERSION_FACTOR)
+    assert (
+        sensor.extra_state_attributes[ATTR_ATTRIBUTION]
+        == "Data sourced from test and forecast from Public Forecast"
+    )

@@ -17,14 +17,13 @@ from homeassistant.util import dt as dt_utils
 from jinja2 import pass_context
 
 from . import async_setup_entry, async_unload_entry
-from .connectors import Connectors
 from .const import (
-    CARNOT_URL,
     CONF_AREA,
     CONF_COUNTRY,
     CONF_ENABLE_FORECAST,
     CONF_ENABLE_TARIFFS,
     CONF_FIXED_PRICE_VALUE,
+    CONF_FORECAST_PROVIDER,
     CONF_TEMPLATE,
     DEFAULT_TEMPLATE,
     DK_NETOPERATORS,
@@ -33,35 +32,43 @@ from .const import (
 )
 from .forecasts import Forecast
 from .utils.configuration_schema import (
-    energidataservice_config_option_carnot_credentials,
     energidataservice_config_option_extras,
     energidataservice_config_option_info_schema,
     energidataservice_config_option_initial_schema,
     energidataservice_config_option_tariff_settings,
 )
-from .utils.forecasthandler import ForecastHandler
 from .utils.regionhandler import RegionHandler
-from .utils.tariffhandler import TariffHandler
 
 _LOGGER = logging.getLogger(__name__)
 
 
-async def get_options(area, hass) -> list:
-    """Get available options for a given region."""
+async def _forecast_credentials(hass, options) -> dict | None:
+    """Select the forecast connector and build its credentials form if needed."""
+    forecasts = Forecast(hass)
+    await forecasts.load_modules()
+    region = RegionHandler.description_to_region(options.get(CONF_AREA))
+    connectors = forecasts.get_connectors(region)
 
-    options = []
+    provider = Forecast.selected_provider(options)
+    if len(connectors) == 1:
+        provider = next(iter(connectors))
 
-    region = RegionHandler.description_to_region(area)
-    tariff_connectors = await TariffHandler.get_chargeowners(region, hass)
-    forecast_connectors = await ForecastHandler.get_forecasts_connectors(region, hass)
+    module = connectors.get(provider)
+    if module is None:
+        return None
 
-    if len(tariff_connectors) > 0:
-        options.append("tariff")
+    options[CONF_FORECAST_PROVIDER] = provider
+    if not hasattr(module, "config_schema"):
+        return None
 
-    if len(forecast_connectors) > 0:
-        options.append("forecast")
-
-    return options
+    return {
+        "step_id": "forecast_credentials",
+        "data_schema": vol.Schema(module.config_schema(options)),
+        "description_placeholders": {
+            "provider": module.SOURCE_NAME,
+            "forecast_url": module.CONFIG_URL,
+        },
+    }
 
 
 class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
@@ -69,15 +76,9 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize Energidataservice options flow."""
-        self.connectors = Connectors(hass=self.hass)
-        self.forecasts = Forecast(hass=self.hass)
-        # self.config_entry = config_entry
         self._errors = {}
         # Cast from MappingProxy to dict to allow update.
         self.options = dict(config_entry.options)
-        config = config_entry.options or config_entry.data
-        _LOGGER.debug("Config: %s", config)
-        _LOGGER.debug("Options: %s", self.options)
 
     def get_country(self) -> str:
         """Get country value."""
@@ -106,7 +107,9 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
         )
 
     async def _do_update(
-        self, *args, **kwargs  # pylint: disable=unused-argument
+        self,
+        *args,
+        **kwargs,  # pylint: disable=unused-argument
     ) -> None:
         """Update after settings change."""
         await async_unload_entry(self.hass, self.config_entry)
@@ -116,145 +119,51 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: Any | None = None
     ) -> FlowResult:
         """Handle extras options flow."""
-
         self._errors = {}
-        _LOGGER.debug("Options: %s", self.options)
 
         if user_input is not None:
             self.options.update(user_input)
-            _LOGGER.debug(
-                "Forecast selected: %s",
-                (
-                    user_input[CONF_ENABLE_FORECAST]
-                    if CONF_ENABLE_FORECAST in user_input
-                    else "Unavailable"
-                ),
-            )
-            _LOGGER.debug(
-                "Tariffs selected: %s",
-                (
-                    user_input[CONF_ENABLE_TARIFFS]
-                    if CONF_ENABLE_TARIFFS in user_input
-                    else "Unavailable"
-                ),
-            )
-            if CONF_ENABLE_FORECAST in user_input or CONF_ENABLE_TARIFFS in user_input:
-                if (
-                    CONF_ENABLE_FORECAST in user_input
-                    and user_input[CONF_ENABLE_FORECAST]
-                ):
-                    creds = energidataservice_config_option_carnot_credentials(
-                        self.options
-                    )
-                    return self.async_show_form(
-                        step_id="carnot_credentials",
-                        data_schema=vol.Schema(creds),
-                        errors=self._errors,
-                        description_placeholders={
-                            "name": self.config_entry.data[CONF_NAME],
-                            "country": self.get_country(),
-                            "github_url": GITHUB_URL,
-                            "carnot_url": CARNOT_URL,
-                            "dk_netoperators": DK_NETOPERATORS,
-                        },
-                    )
-                elif (
-                    CONF_ENABLE_TARIFFS in user_input
-                    and user_input[CONF_ENABLE_TARIFFS]
-                ):
-                    creds = await energidataservice_config_option_tariff_settings(
-                        self.hass, self.options
-                    )
-                    return self.async_show_form(
-                        step_id="tariff_settings",
-                        data_schema=vol.Schema(creds),
-                        errors=self._errors,
-                        description_placeholders={
-                            "name": self.config_entry.options[CONF_NAME],
-                            "country": self.get_country(),
-                            "github_url": GITHUB_URL,
-                            "carnot_url": CARNOT_URL,
-                            "dk_netoperators": DK_NETOPERATORS,
-                        },
-                    )
-                else:
-                    async_call_later(self.hass, 2, self._do_update)
-                    return self.async_create_entry(
-                        title=self.options.get(CONF_NAME),
-                        data=self.options,
-                    )
-            else:
-                async_call_later(self.hass, 2, self._do_update)
-                return self.async_create_entry(
-                    title=self.options.get(CONF_NAME),
-                    data=self.options,
-                )
+            if user_input.get(CONF_ENABLE_FORECAST):
+                return await self.async_step_forecast_credentials()
+            return await self._finish_extras()
 
-        options = await get_options(self.config_entry.options.get(CONF_AREA), self.hass)
-        enable_extra_schema = energidataservice_config_option_extras(
-            self.config_entry.options, options
-        )
+        schema = await energidataservice_config_option_extras(self.hass, self.options)
+        return self._show_extras(schema)
+
+    def _show_extras(self, schema: dict) -> FlowResult:
+        """Show the options available in the selected region."""
         return self.async_show_form(
             step_id="enable_extras",
-            data_schema=vol.Schema(enable_extra_schema),
+            data_schema=vol.Schema(schema),
             errors=self._errors,
             description_placeholders={
-                "name": self.config_entry.options[CONF_NAME],
+                "name": self.options[CONF_NAME],
                 "country": self.get_country(),
                 "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
                 "dk_netoperators": DK_NETOPERATORS,
             },
         )
 
-    async def async_step_carnot_credentials(
+    async def async_step_forecast_credentials(
         self, user_input: Any | None = None
     ) -> FlowResult:
-        """Handle Carnot credentials."""
-
-        self._errors = {}
-
+        """Handle credentials for the selected forecast connector."""
         if user_input is not None:
             self.options.update(user_input)
-            _LOGGER.debug(self.options)
+        elif form := await _forecast_credentials(self.hass, self.options):
+            return self.async_show_form(errors=self._errors, **form)
 
-            if self.options.get(CONF_ENABLE_TARIFFS):
-                creds = await energidataservice_config_option_tariff_settings(
-                    self.hass, self.options
-                )
-                return self.async_show_form(
-                    step_id="tariff_settings",
-                    data_schema=vol.Schema(creds),
-                    errors=self._errors,
-                    description_placeholders={
-                        "name": self.options.get(CONF_NAME),
-                        "country": self.options.get(CONF_COUNTRY),
-                        "github_url": GITHUB_URL,
-                        "carnot_url": CARNOT_URL,
-                        "dk_netoperators": DK_NETOPERATORS,
-                    },
-                )
-            else:
-                async_call_later(self.hass, 2, self._do_update)
-                return self.async_create_entry(
-                    title=self.options.get(CONF_NAME),
-                    data=self.options,
-                )
+        return await self._finish_extras()
 
-        creds = energidataservice_config_option_carnot_credentials(
-            self.config_entry.options
-        )
-        return self.async_show_form(
-            step_id="carnot_credentials",
-            data_schema=vol.Schema(creds),
-            errors=self._errors,
-            description_placeholders={
-                "name": self.config_entry.data[CONF_NAME],
-                "country": self.get_country(),
-                "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
-                "dk_netoperators": DK_NETOPERATORS,
-            },
+    async def _finish_extras(self) -> FlowResult:
+        """Show tariff settings or save the options."""
+        if self.options.get(CONF_ENABLE_TARIFFS):
+            return await self.async_step_tariff_settings()
+
+        async_call_later(self.hass, 2, self._do_update)
+        return self.async_create_entry(
+            title=self.options.get(CONF_NAME),
+            data=self.options,
         )
 
     async def async_step_tariff_settings(
@@ -265,7 +174,6 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
 
         if user_input is not None:
             self.options.update(user_input)
-            _LOGGER.debug(self.options)
 
             async_call_later(self.hass, 2, self._do_update)
             return self.async_create_entry(
@@ -273,9 +181,8 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
                 data=self.options,
             )
 
-        _LOGGER.debug(self.config_entry.options)
         creds = await energidataservice_config_option_tariff_settings(
-            self.hass, self.config_entry.options
+            self.hass, self.options
         )
         return self.async_show_form(
             step_id="tariff_settings",
@@ -285,7 +192,6 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
                 "name": self.config_entry.data[CONF_NAME],
                 "country": self.get_country(),
                 "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
                 "dk_netoperators": DK_NETOPERATORS,
             },
         )
@@ -302,7 +208,6 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
                 )
 
             self.options.update(user_input)
-            _LOGGER.debug(self.options)
             template_ok = False
             if user_input[CONF_TEMPLATE] in (None, ""):
                 user_input[CONF_TEMPLATE] = DEFAULT_TEMPLATE
@@ -314,31 +219,20 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
 
             template_ok = await _validate_template(self.hass, user_input[CONF_TEMPLATE])
             if template_ok:
-                options = await get_options(
-                    self.config_entry.options.get(CONF_AREA), self.hass
+                schema = await energidataservice_config_option_extras(
+                    self.hass, self.options
                 )
-                if len(options) > 0:
-                    enable_extra_schema = energidataservice_config_option_extras(
-                        self.options, options
-                    )
-                    return self.async_show_form(
-                        step_id="enable_extras",
-                        data_schema=vol.Schema(enable_extra_schema),
-                        errors=self._errors,
-                        description_placeholders={
-                            "name": self.config_entry.data[CONF_NAME],
-                            "country": self.get_country(),
-                            "github_url": GITHUB_URL,
-                            "carnot_url": CARNOT_URL,
-                            "dk_netoperators": DK_NETOPERATORS,
-                        },
-                    )
-                else:
-                    async_call_later(self.hass, 2, self._do_update)
-                    return self.async_create_entry(
-                        title=self.options.get(CONF_NAME),
-                        data=self.options,
-                    )
+                for option in (CONF_ENABLE_FORECAST, CONF_ENABLE_TARIFFS):
+                    if option not in schema and self.options.get(option):
+                        self.options[option] = False
+                if schema:
+                    return self._show_extras(schema)
+
+                async_call_later(self.hass, 2, self._do_update)
+                return self.async_create_entry(
+                    title=self.options.get(CONF_NAME),
+                    data=self.options,
+                )
             else:
                 self._errors["base"] = "invalid_template"
         schema = energidataservice_config_option_info_schema(self.config_entry.options)
@@ -350,7 +244,6 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
                 "name": self.config_entry.data[CONF_NAME],
                 "country": self.get_country(),
                 "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
                 "dk_netoperators": DK_NETOPERATORS,
             },
         )
@@ -371,8 +264,6 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         """Initialize the config flow."""
-        self.connectors = Connectors(hass=self.hass)
-        self.forecasts = Forecast(hass=self.hass)
         self._errors = {}
         self.user_input = {}
 
@@ -404,8 +295,6 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(user_input[CONF_NAME])
             self._abort_if_unique_id_configured()
 
-            _LOGGER.debug(user_input)
-
             template_ok = False
             if user_input[CONF_TEMPLATE] in (None, ""):
                 user_input[CONF_TEMPLATE] = DEFAULT_TEMPLATE
@@ -418,29 +307,17 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             template_ok = await _validate_template(self.hass, user_input[CONF_TEMPLATE])
             self._async_abort_entries_match({CONF_NAME: user_input[CONF_NAME]})
             if template_ok:
-                options = await get_options(self.user_input.get(CONF_AREA), self.hass)
-                if len(options) > 0:
-                    enable_extra_schema = energidataservice_config_option_extras(
-                        self.user_input, options
-                    )
-                    return self.async_show_form(
-                        step_id="enable_extras",
-                        data_schema=vol.Schema(enable_extra_schema),
-                        errors=self._errors,
-                        description_placeholders={
-                            "name": self.user_input[CONF_NAME],
-                            "country": self.user_input[CONF_COUNTRY],
-                            "github_url": GITHUB_URL,
-                            "carnot_url": CARNOT_URL,
-                            "dk_netoperators": DK_NETOPERATORS,
-                        },
-                    )
-                else:
-                    return self.async_create_entry(
-                        title=user_input[CONF_NAME],
-                        data={"name": user_input[CONF_NAME]},
-                        options=user_input,
-                    )
+                schema = await energidataservice_config_option_extras(
+                    self.hass, self.user_input
+                )
+                if schema:
+                    return self._show_extras(schema)
+
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME],
+                    data={"name": user_input[CONF_NAME]},
+                    options=user_input,
+                )
             else:
                 self._errors["base"] = "invalid_template"
 
@@ -453,7 +330,6 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "name": self.user_input[CONF_NAME],
                 "country": self.user_input[CONF_COUNTRY],
                 "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
                 "dk_netoperators": DK_NETOPERATORS,
             },
         )
@@ -465,107 +341,50 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._errors = {}
 
         if user_input is not None:
-            user_input = {**user_input, **self.user_input}
-            self.user_input = user_input
-            if CONF_ENABLE_FORECAST in user_input and user_input[CONF_ENABLE_FORECAST]:
-                creds = energidataservice_config_option_carnot_credentials(user_input)
-                return self.async_show_form(
-                    step_id="carnot_credentials",
-                    data_schema=vol.Schema(creds),
-                    errors=self._errors,
-                    description_placeholders={
-                        "name": self.user_input[CONF_NAME],
-                        "country": self.user_input[CONF_COUNTRY],
-                        "github_url": GITHUB_URL,
-                        "carnot_url": CARNOT_URL,
-                        "dk_netoperators": DK_NETOPERATORS,
-                    },
-                )
-            elif CONF_ENABLE_TARIFFS in user_input and user_input[CONF_ENABLE_TARIFFS]:
-                creds = await energidataservice_config_option_tariff_settings(
-                    self.hass, user_input
-                )
-                return self.async_show_form(
-                    step_id="tariff_settings",
-                    data_schema=vol.Schema(creds),
-                    errors=self._errors,
-                    description_placeholders={
-                        "name": self.user_input[CONF_NAME],
-                        "country": self.user_input[CONF_COUNTRY],
-                        "github_url": GITHUB_URL,
-                        "carnot_url": CARNOT_URL,
-                        "dk_netoperators": DK_NETOPERATORS,
-                    },
-                )
-            else:
-                return self.async_create_entry(
-                    title=user_input[CONF_NAME],
-                    data={"name": user_input[CONF_NAME]},
-                    options=user_input,
-                )
+            self.user_input.update(user_input)
+            if user_input.get(CONF_ENABLE_FORECAST):
+                return await self.async_step_forecast_credentials()
+            return await self._finish_extras()
 
-        options = await get_options(self.user_input.get(CONF_AREA), self.hass)
-        enable_extra_schema = energidataservice_config_option_extras(
-            self.user_input, options
+        schema = await energidataservice_config_option_extras(
+            self.hass, self.user_input
         )
+        return self._show_extras(schema)
+
+    def _show_extras(self, schema: dict) -> FlowResult:
+        """Show the options available in the selected region."""
         return self.async_show_form(
             step_id="enable_extras",
-            data_schema=vol.Schema(enable_extra_schema),
+            data_schema=vol.Schema(schema),
             errors=self._errors,
             description_placeholders={
                 "name": self.user_input[CONF_NAME],
                 "country": self.user_input[CONF_COUNTRY],
                 "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
                 "dk_netoperators": DK_NETOPERATORS,
             },
         )
 
-    async def async_step_carnot_credentials(
+    async def async_step_forecast_credentials(
         self, user_input: Any | None = None
     ) -> FlowResult:
-        """Handle Carnot credentials."""
-
-        self._errors = {}
-
+        """Handle credentials for the selected forecast connector."""
         if user_input is not None:
-            user_input = {**user_input, **self.user_input}
-            self.user_input = user_input
-            if user_input[CONF_ENABLE_TARIFFS]:
-                creds = await energidataservice_config_option_tariff_settings(
-                    self.hass, user_input
-                )
-                return self.async_show_form(
-                    step_id="tariff_settings",
-                    data_schema=vol.Schema(creds),
-                    errors=self._errors,
-                    description_placeholders={
-                        "name": self.user_input[CONF_NAME],
-                        "country": self.user_input[CONF_COUNTRY],
-                        "github_url": GITHUB_URL,
-                        "carnot_url": CARNOT_URL,
-                        "dk_netoperators": DK_NETOPERATORS,
-                    },
-                )
-            else:
-                return self.async_create_entry(
-                    title=user_input[CONF_NAME],
-                    data={"name": user_input[CONF_NAME]},
-                    options=user_input,
-                )
+            self.user_input.update(user_input)
+        elif form := await _forecast_credentials(self.hass, self.user_input):
+            return self.async_show_form(errors=self._errors, **form)
 
-        creds = energidataservice_config_option_carnot_credentials(self.user_input)
-        return self.async_show_form(
-            step_id="carnot_credentials",
-            data_schema=vol.Schema(creds),
-            errors=self._errors,
-            description_placeholders={
-                "name": self.user_input[CONF_NAME],
-                "country": self.user_input[CONF_COUNTRY],
-                "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
-                "dk_netoperators": DK_NETOPERATORS,
-            },
+        return await self._finish_extras()
+
+    async def _finish_extras(self) -> FlowResult:
+        """Show tariff settings or save the configuration."""
+        if self.user_input.get(CONF_ENABLE_TARIFFS):
+            return await self.async_step_tariff_settings()
+
+        return self.async_create_entry(
+            title=self.user_input[CONF_NAME],
+            data={"name": self.user_input[CONF_NAME]},
+            options=self.user_input,
         )
 
     async def async_step_tariff_settings(
@@ -577,7 +396,6 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             user_input = {**user_input, **self.user_input}
             self.user_input = user_input
-            _LOGGER.debug(user_input)
 
             return self.async_create_entry(
                 title=user_input[CONF_NAME],
@@ -596,13 +414,13 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 "name": self.user_input[CONF_NAME],
                 "country": self.user_input[CONF_COUNTRY],
                 "github_url": GITHUB_URL,
-                "carnot_url": CARNOT_URL,
                 "dk_netoperators": DK_NETOPERATORS,
             },
         )
 
     async def async_step_import(
-        self, user_input: Any | None  # pylint: disable=unused-argument
+        self,
+        user_input: Any | None,  # pylint: disable=unused-argument
     ) -> Any:
         """Import a config entry.
 
