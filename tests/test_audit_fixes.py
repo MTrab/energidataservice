@@ -1,0 +1,76 @@
+"""Regression tests for audit fixes: VAT, currency, grouping, Poland."""
+
+from __future__ import annotations
+
+from custom_components.energidataservice.connectors.energidataservice import (
+    prepare_data as eds_prepare_data,
+)
+from custom_components.energidataservice.connectors.nordpool import (
+    prepare_data as nordpool_prepare_data,
+)
+from custom_components.energidataservice.const import REGIONS
+from custom_components.energidataservice.tariffs.energidataservice.chargeowners import (
+    CHARGEOWNERS,
+)
+from custom_components.energidataservice.utils.regionhandler import RegionHandler
+
+
+def test_vat_rates_are_current_and_per_region() -> None:
+    """Stale VAT rates are fixed and NO4 uses its own exempt rate."""
+    assert REGIONS["FI"][3] == 0.255
+    assert REGIONS["EE"][3] == 0.24
+    assert REGIONS["FR"][3] == 0.20
+    assert REGIONS["BE"][3] == 0.06
+    assert RegionHandler("NO4").vat == 0.0
+    assert RegionHandler("NO1").vat == 0.25
+
+
+def test_poland_region() -> None:
+    """Poland is a selectable Nord Pool region with PLN and 23% VAT."""
+    handler = RegionHandler("PL")
+    assert handler.country == "Poland"
+    assert handler.currency.name == "PLN"
+    assert handler.vat == 0.23
+
+
+def test_unlisted_currency_does_not_crash() -> None:
+    """An HA currency outside the hardcoded list must not raise KeyError."""
+    handler = RegionHandler()
+    handler.set_region("DK1", currency_override="GBP")
+    assert handler.currency.name == "GBP"
+    handler.set_region("DK1", currency_override="XXX")
+    assert handler.currency.name == "DKK"
+
+
+def test_hourly_grouping_uses_clock_hour() -> None:
+    """A missing quarter must not shift later hourly averages."""
+    nordpool_data = [
+        {"HourUTC": "2026-12-15T12:00:00+00:00", "SpotPriceEUR": 100},
+        {"HourUTC": "2026-12-15T12:15:00+00:00", "SpotPriceEUR": 100},
+        # 12:30 missing
+        {"HourUTC": "2026-12-15T12:45:00+00:00", "SpotPriceEUR": 100},
+        {"HourUTC": "2026-12-15T13:00:00+00:00", "SpotPriceEUR": 200},
+        {"HourUTC": "2026-12-15T13:15:00+00:00", "SpotPriceEUR": 200},
+        {"HourUTC": "2026-12-15T13:30:00+00:00", "SpotPriceEUR": 200},
+        {"HourUTC": "2026-12-15T13:45:00+00:00", "SpotPriceEUR": 200},
+    ]
+    result = nordpool_prepare_data(nordpool_data, "2026-12-15", None, True)
+    prices = [interval.price for interval in result]
+    assert prices == [100, 200]
+
+    eds_data = [
+        {"TimeUTC": entry["HourUTC"], "DayAheadPriceEUR": entry["SpotPriceEUR"]}
+        for entry in nordpool_data
+    ]
+    result = eds_prepare_data(eds_data, "2026-12-15", None, True)
+    assert [interval.price for interval in result] == [100, 200]
+
+
+def test_missing_charge_owners_added() -> None:
+    """Previously missing Danish net areas are selectable."""
+    assert CHARGEOWNERS["Konstant (245)"]["gln"] == "5790000683345"
+    assert CHARGEOWNERS["N1 (344)"]["gln"] == "5790000611003"
+    assert CHARGEOWNERS["Læsø Elnet"]["gln"] == "5790001103460"
+    assert CHARGEOWNERS["N1 (Kongerslev)"]["gln"] == "5790002502699"
+    assert CHARGEOWNERS["Kimbrer Elnet"]["gln"] == "5790001095239"
+    assert CHARGEOWNERS["Hjerting Transformatorforening"]["gln"] == "5790001095376"
