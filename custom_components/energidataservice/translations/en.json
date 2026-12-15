@@ -2,7 +2,8 @@
     "config": {
         "error": {
             "invalid_template": "The additional cost template is invalid, check {github_url}",
-            "invalid_forecast_credentials": "The forecast credentials were rejected, check your email and API key"
+            "invalid_forecast_credentials": "The forecast credentials were rejected, check your email and API key",
+            "cannot_connect": "Could not reach the forecast provider, try again later"
         },
         "abort": {
             "already_configured": "The specified name exists!"
@@ -67,7 +68,8 @@
     "options": {
         "error": {
             "invalid_template": "The additional cost template is invalid, check {github_url}",
-            "invalid_forecast_credentials": "The forecast credentials were rejected, check your email and API key"
+            "invalid_forecast_credentials": "The forecast credentials were rejected, check your email and API key",
+            "cannot_connect": "Could not reach the forecast provider, try again later"
         },
         "abort": {
             "already_configured": "The specified name exists!"
