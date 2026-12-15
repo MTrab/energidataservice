@@ -9,6 +9,7 @@ import homeassistant.util.dt as dt_util
 import voluptuous as vol
 from aiohttp import ClientTimeout
 from homeassistant.const import CONF_API_KEY, CONF_EMAIL
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from ...const import INTERVAL
 from .regions import REGIONS
@@ -32,6 +33,21 @@ def config_schema(options) -> dict:
         vol.Required(CONF_EMAIL, default=options.get(CONF_EMAIL) or None): str,
         vol.Required(CONF_API_KEY, default=options.get(CONF_API_KEY) or None): str,
     }
+
+
+async def async_validate_credentials(hass, region, options) -> bool:
+    """Validate Carnot credentials with a test request."""
+    client = async_get_clientsession(hass)
+    headers = Connector._header(
+        options.get(CONF_API_KEY), options.get(CONF_EMAIL), "validation"
+    )
+    url = f"{BASE_URL}?region={str(region).lower()}&energysource=spotprice&daysahead=7"
+    try:
+        async with client.get(url, headers=headers, timeout=REQUEST_TIMEOUT) as resp:
+            return resp.status == 200
+    except Exception:  # pylint: disable=broad-except
+        _LOGGER.exception("Failed to validate Carnot credentials")
+        return False
 
 
 def prepare_data(indata, tz) -> list | None:  # pylint: disable=invalid-name
@@ -99,7 +115,7 @@ class Connector:
                 )
             elif resp.status == 200:
                 res = await resp.json()
-                return prepare_data(res["predictions"], self._tz)
+                return prepare_data(res.get("predictions"), self._tz)
             else:
                 _LOGGER.error("API returned error %s", str(resp.status))
 
