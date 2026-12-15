@@ -74,3 +74,62 @@ def test_missing_charge_owners_added() -> None:
     assert CHARGEOWNERS["N1 (Kongerslev)"]["gln"] == "5790002502699"
     assert CHARGEOWNERS["Kimbrer Elnet"]["gln"] == "5790001095239"
     assert CHARGEOWNERS["Hjerting Transformatorforening"]["gln"] == "5790001095376"
+
+
+def test_dst_repeated_hour_stays_separate() -> None:
+    """The repeated local hour at DST fallback is two hourly prices."""
+    # 2026-10-25 00:00 and 01:00 UTC are both 02:00 in Copenhagen.
+    data = [
+        {"HourUTC": f"2026-10-25T{hour:02d}:{minute:02d}:00+00:00", "SpotPriceEUR": price}
+        for hour, price in ((0, 100), (1, 200))
+        for minute in (0, 15, 30, 45)
+    ]
+    result = nordpool_prepare_data(data, "2026-10-25", None, True)
+    assert [interval.price for interval in result] == [100, 200]
+
+
+def test_cent_label_for_unlisted_currency() -> None:
+    """Cent mode must not label hundredths with the full currency code."""
+    handler = RegionHandler()
+    handler.set_region("DK1", currency_override="GBP")
+    assert handler.currency.cent == "GBP cent"
+
+
+class _FakeResponse:
+    def __init__(self, status):
+        self.status = status
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+
+class _FakeSession:
+    def __init__(self, status=None, error=None):
+        self._status = status
+        self._error = error
+
+    def get(self, url, headers=None, timeout=None):
+        if self._error is not None:
+            raise self._error
+        return _FakeResponse(self._status)
+
+
+async def test_carnot_credential_validation(monkeypatch) -> None:
+    """Validator distinguishes accepted, rejected and unavailable."""
+    from custom_components.energidataservice.forecasts import carnot
+
+    options = {"email": "user@example.com", "api_key": "key"}
+    for status, expected in ((200, "ok"), (401, "invalid"), (503, "unavailable")):
+        monkeypatch.setattr(
+            carnot, "async_get_clientsession", lambda hass, s=status: _FakeSession(s)
+        )
+        assert await carnot.async_validate_credentials(None, "DK1", options) == expected
+    monkeypatch.setattr(
+        carnot,
+        "async_get_clientsession",
+        lambda hass: _FakeSession(error=TimeoutError()),
+    )
+    assert await carnot.async_validate_credentials(None, "DK1", options) == "unavailable"
