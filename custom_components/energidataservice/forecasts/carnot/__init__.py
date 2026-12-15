@@ -35,19 +35,28 @@ def config_schema(options) -> dict:
     }
 
 
-async def async_validate_credentials(hass, region, options) -> bool:
-    """Validate Carnot credentials with a test request."""
-    client = async_get_clientsession(hass)
+async def async_validate_credentials(hass, region, options) -> str:
+    """Validate Carnot credentials with a test request.
+
+    Returns "ok", "invalid" for rejected credentials, or "unavailable"
+    for connection/server failures so users are not told to check valid
+    credentials during an outage.
+    """
     headers = Connector._header(
         options.get(CONF_API_KEY), options.get(CONF_EMAIL), "validation"
     )
     url = f"{BASE_URL}?region={str(region).lower()}&energysource=spotprice&daysahead=7"
     try:
+        client = async_get_clientsession(hass)
         async with client.get(url, headers=headers, timeout=REQUEST_TIMEOUT) as resp:
-            return resp.status == 200
+            if resp.status == 200:
+                return "ok"
+            if resp.status in (401, 422):
+                return "invalid"
+            return "unavailable"
     except Exception:  # pylint: disable=broad-except
         _LOGGER.exception("Failed to validate Carnot credentials")
-        return False
+        return "unavailable"
 
 
 def prepare_data(indata, tz) -> list | None:  # pylint: disable=invalid-name
