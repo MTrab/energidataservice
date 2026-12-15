@@ -32,19 +32,21 @@ def prepare_data(
     reslist = []
 
     if resolution == True:
-        for i in range(0, len(indata), 4):
-            group = indata[i : i + 4]
-            if len(group) < 4:
-                continue  # Skip incomplete groups although it shouldn't happen
+        # Group quarters by clock hour, not by list position, so a missing
+        # quarter cannot shift every later hourly average.
+        hours = {}
+            for item in indata:
             tmpdate = (
-                datetime.fromisoformat(group[0]["TimeUTC"])
+                datetime.fromisoformat(item["TimeUTC"])
                 .replace(tzinfo=dt_util.UTC)
                 .astimezone(local_tz)
             )
-            if date in tmpdate.strftime("%Y-%m-%d"):
-                avg_price = sum(float(item["DayAheadPriceEUR"]) for item in group) / 4
-                tmp = INTERVAL(avg_price, tmpdate)
-                reslist.append(tmp)
+                hour = tmpdate.replace(minute=0, second=0, microsecond=0)
+            hours.setdefault(hour, []).append(float(item["DayAheadPriceEUR"]))
+            for hour in sorted(hours):
+                if date in hour.strftime("%Y-%m-%d"):
+                avg_price = sum(hours[hour]) / len(hours[hour])
+                reslist.append(INTERVAL(avg_price, hour))
     else:
         for dataset in indata:
             tmpdate = (
