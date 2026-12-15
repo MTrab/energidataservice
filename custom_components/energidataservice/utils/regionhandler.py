@@ -90,7 +90,7 @@ class RegionHandler:
                 {
                     "name": currency_override,
                     "symbol": currency_override,
-                    "cent": currency_override,
+                    "cent": f"{currency_override} cent",
                 }
             )
         else:
