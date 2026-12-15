@@ -71,7 +71,7 @@ async def _forecast_credentials(hass, options) -> dict | None:
     }
 
 
-async def _validate_forecast_credentials(hass, options) -> bool:
+async def _validate_forecast_credentials(hass, options) -> str:
     """Validate forecast credentials if the provider supports it."""
     forecasts = Forecast(hass)
     await forecasts.load_modules()
@@ -82,7 +82,7 @@ async def _validate_forecast_credentials(hass, options) -> bool:
         provider = next(iter(connectors))
     module = connectors.get(provider)
     if module is None or not hasattr(module, "async_validate_credentials"):
-        return True
+        return "ok"
     return await module.async_validate_credentials(hass, region, options)
 
 
@@ -165,8 +165,17 @@ class EnergidataserviceOptionsFlowHandler(config_entries.OptionsFlow):
         """Handle credentials for the selected forecast connector."""
         if user_input is not None:
             self.options.update(user_input)
-            if not await _validate_forecast_credentials(self.hass, self.options):
-                self._errors = {"base": "invalid_forecast_credentials"}
+            validation = await _validate_forecast_credentials(
+                self.hass, self.options
+            )
+            if validation != "ok":
+                self._errors = {
+                    "base": (
+                        "invalid_forecast_credentials"
+                        if validation == "invalid"
+                        else "cannot_connect"
+                    )
+                }
                 form = await _forecast_credentials(self.hass, self.options)
                 if form:
                     return self.async_show_form(errors=self._errors, **form)
@@ -391,8 +400,17 @@ class EnergidataserviceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle credentials for the selected forecast connector."""
         if user_input is not None:
             self.user_input.update(user_input)
-            if not await _validate_forecast_credentials(self.hass, self.user_input):
-                self._errors = {"base": "invalid_forecast_credentials"}
+            validation = await _validate_forecast_credentials(
+                self.hass, self.user_input
+            )
+            if validation != "ok":
+                self._errors = {
+                    "base": (
+                        "invalid_forecast_credentials"
+                        if validation == "invalid"
+                        else "cannot_connect"
+                    )
+                }
                 form = await _forecast_credentials(self.hass, self.user_input)
                 if form:
                     return self.async_show_form(errors=self._errors, **form)
