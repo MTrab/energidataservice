@@ -39,21 +39,21 @@ def prepare_data(
     reslist = []
 
     if resolution == True:
-        # Group quarters by clock hour, not by list position, so a missing
-        # quarter cannot shift every later hourly average.
+        # Group quarters by UTC clock hour, not by list position, so a
+        # missing quarter cannot shift later averages and the repeated
+        # local hour at DST fallback stays two separate hours.
         hours = {}
-            for item in indata:
-            tmpdate = (
-                datetime.fromisoformat(item["HourUTC"])
-                .replace(tzinfo=dt_util.UTC)
-                .astimezone(local_tz)
+        for item in indata:
+            tmpdate = datetime.fromisoformat(item["HourUTC"]).replace(
+                tzinfo=dt_util.UTC
             )
             hour = tmpdate.replace(minute=0, second=0, microsecond=0)
             hours.setdefault(hour, []).append(float(item["SpotPriceEUR"]))
-            for hour in sorted(hours):
-                if date in hour.strftime("%Y-%m-%d"):
+        for hour in sorted(hours):
+            local_hour = hour.astimezone(local_tz)
+            if date in local_hour.strftime("%Y-%m-%d"):
                 avg_price = sum(hours[hour]) / len(hours[hour])
-                reslist.append(INTERVAL(avg_price, hour))
+                reslist.append(INTERVAL(avg_price, local_hour))
     else:
         for dataset in indata:
             tmpdate = datetime.fromisoformat(dataset["HourUTC"]).astimezone(local_tz)
