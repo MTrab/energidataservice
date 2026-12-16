@@ -129,6 +129,9 @@ async def test_forecast_selection_and_credentials(
     monkeypatch.setattr(
         TariffHandler, "get_chargeowners", AsyncMock(return_value=["Test operator"])
     )
+    monkeypatch.setattr(
+        carnot, "async_validate_credentials", AsyncMock(return_value="ok")
+    )
     schedule = Mock()
     monkeypatch.setattr(config_flow, "async_call_later", schedule)
 

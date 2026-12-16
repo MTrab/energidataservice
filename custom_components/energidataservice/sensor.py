@@ -364,7 +364,9 @@ class EnergidataserviceSensor(SensorEntity):
         self._forecast = config.options.get(CONF_ENABLE_FORECAST) or False
         self._tariff = config.options.get(CONF_ENABLE_TARIFFS) or False
         self._area = region.description
-        self._currency = hass.config.currency
+        # Resolved currency: differs from hass.config.currency when that
+        # currency is unsupported and setup fell back to the region's.
+        self._currency = region.currency.name
         self._price_type = config.options.get(CONF_PRICETYPE) or config.data.get(
             CONF_PRICETYPE
         )
