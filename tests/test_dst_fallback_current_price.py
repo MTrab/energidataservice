@@ -3,15 +3,22 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.util import dt as dt_utils
 
-from custom_components.energidataservice.const import CONF_RESOLUTION, INTERVAL
-from test_sensor_concurrency import ControlledHass, _sensor
+from custom_components.energidataservice.const import (
+    ATTR_CURRENT_PRICE_BREAKDOWN,
+    ATTR_RAW_TODAY,
+    CONF_RESOLUTION,
+    INTERVAL,
+)
+from test_sensor_concurrency import CONVERSION_FACTOR, ControlledHass, _sensor
 
 CEST = timezone(timedelta(hours=2))
 CET = timezone(timedelta(hours=1))
+COPENHAGEN = ZoneInfo("Europe/Copenhagen")
 
 
 def _dst_fallback_today() -> list[INTERVAL]:
@@ -31,32 +38,32 @@ def _dst_fallback_today() -> list[INTERVAL]:
     return data
 
 
-def test_current_price_resolves_on_dst_fallback_day(monkeypatch) -> None:
-    """A 25-entry today list must still resolve the current hour's price."""
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("hour", "fold", "expected_index"),
+    [(2, 0, 2), (2, 1, 3), (15, 0, 16)],
+    ids=["first-02", "second-02", "afternoon"],
+)
+async def test_current_price_matches_breakdown_on_dst_fallback_day(
+    monkeypatch, hour: int, fold: int, expected_index: int
+) -> None:
+    """Publish the price and the breakdown from the same interval on a 25-hour day."""
     hass = ControlledHass()
-    sensor = _sensor(hass, [])
+    hass.release_first_job.set()
+    today = _dst_fallback_today()
+    sensor = _sensor(hass, today)
     sensor._config.options[CONF_RESOLUTION] = True
-    sensor._api.today = _dst_fallback_today()
-
-    now = datetime(2026, 10, 25, 15, 30, tzinfo=CET)
+    sensor.async_write_ha_state = lambda: None
+    now = datetime(2026, 10, 25, hour, 30, tzinfo=COPENHAGEN, fold=fold)
     monkeypatch.setattr(dt_utils, "now", lambda: now)
+    monkeypatch.setattr(dt_utils, "DEFAULT_TIME_ZONE", COPENHAGEN)
 
-    sensor._get_current_price()
+    await sensor.validate_data()
 
-    assert sensor._attr_native_value == pytest.approx(115.0)
-
-
-def test_current_price_picks_correct_duplicate_hour(monkeypatch) -> None:
-    """The second (post-transition) 02:00 slot must win over the first."""
-    hass = ControlledHass()
-    sensor = _sensor(hass, [])
-    sensor._config.options[CONF_RESOLUTION] = True
-    sensor._api.today = _dst_fallback_today()
-
-    # 02:30 CET is only inside the second 02:00 entry's window.
-    now = datetime(2026, 10, 25, 2, 30, tzinfo=CET)
-    monkeypatch.setattr(dt_utils, "now", lambda: now)
-
-    sensor._get_current_price()
-
-    assert sensor._attr_native_value == pytest.approx(102.0)
+    expected_price = today[expected_index].price * CONVERSION_FACTOR
+    assert sensor.native_value == pytest.approx(expected_price)
+    attributes = sensor.extra_state_attributes
+    breakdown = attributes[ATTR_CURRENT_PRICE_BREAKDOWN]
+    assert breakdown == attributes[ATTR_RAW_TODAY][expected_index]
+    assert breakdown["hour"] == today[expected_index].time
+    assert breakdown["price"] == round(expected_price, 3)

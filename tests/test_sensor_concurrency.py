@@ -81,6 +81,9 @@ def _sensor(hass: ControlledHass, raw_today: list) -> EnergidataserviceSensor:
     sensor._tariff_connector_source = None
     sensor._connector_currency_source = None
     sensor._predictions_currency_source = None
+    sensor._price_breakdown_today = None
+    sensor._price_breakdown_tomorrow = None
+    sensor._current_price_breakdown = None
     sensor._currency = "DKK"
     sensor._forecast = False
     sensor._cent = False
@@ -107,6 +110,17 @@ def _sensor(hass: ControlledHass, raw_today: list) -> EnergidataserviceSensor:
         lambda self, value=None, fake_dt=None, default_currency="EUR": (
             value * CONVERSION_FACTOR
         ),
+        sensor,
+    )
+    sensor._calculate_breakdown = MethodType(
+        lambda self, value=None, fake_dt=None, default_currency="EUR": {
+            "spot_price": value * CONVERSION_FACTOR,
+            "chargeowner_tariff": 0,
+            "system_tariffs": {},
+            "additional_cost": 0,
+            "vat": 0,
+            "total": value * CONVERSION_FACTOR,
+        },
         sensor,
     )
     return sensor
@@ -143,6 +157,7 @@ async def test_concurrent_validation_never_publishes_raw_price() -> None:
     assert RAW_PRICE not in published_values
     assert sensor._api.today_calculated is True
     assert sensor._api.today[0].price == pytest.approx(expected_price)
+    assert sensor._price_breakdown_today[0]["price"] == round(expected_price, 3)
 
 
 @pytest.mark.asyncio
@@ -172,6 +187,7 @@ async def test_source_replaced_during_calculation_is_recalculated() -> None:
     assert published_values == pytest.approx([expected_price])
     assert RAW_PRICE not in published_values
     assert sensor._api.today[0].price == pytest.approx(expected_price)
+    assert sensor._price_breakdown_today[0]["spot_price"] == round(expected_price, 3)
 
 
 def test_format_list_does_not_mutate_shared_api_data() -> None:
@@ -186,6 +202,52 @@ def test_format_list_does_not_mutate_shared_api_data() -> None:
     assert sensor._api.today_calculated is False
     assert formatted is not raw_today
     assert formatted[0].price == pytest.approx(RAW_PRICE * CONVERSION_FACTOR)
+
+
+@pytest.mark.parametrize("use_cent", [False, True], ids=["currency", "cent"])
+def test_price_breakdown_contains_every_component(use_cent: bool) -> None:
+    """Expose the total and every component in the selected denomination."""
+    hass = ControlledHass()
+    raw_today = _raw_data(100)
+    sensor = _sensor(hass, raw_today)
+    sensor._currency = "EUR"
+    sensor._cent = use_cent
+    sensor._vat = 0.25
+    sensor._calculate_breakdown = MethodType(
+        EnergidataserviceSensor._calculate_breakdown, sensor
+    )
+    sensor._cost_template = SimpleNamespace(async_render=lambda **_: 0.01)
+    system_tariffs = {
+        "transmissions_nettarif": 0.03,
+        "systemtarif": 0.09,
+        "elafgift": 0.05,
+    }
+    owner_tariff = {str(hour): 0.2 for hour in range(24)}
+    sensor._api.tariff_data = {
+        "additional_tariffs": system_tariffs,
+        "status": 200,
+        "tariffs": owner_tariff,
+    }
+    sensor._api.tariff_connector = SimpleNamespace(
+        get_dated_system_tariff=lambda _: system_tariffs,
+        get_dated_tariff=lambda _: owner_tariff,
+    )
+
+    prices, breakdown = sensor._format_list_with_breakdown(raw_today)
+
+    multiplier = 100 if use_cent else 1
+    assert breakdown[0] == {
+        "hour": raw_today[0].time,
+        "price": 0.60 * multiplier,
+        "spot_price": 0.10 * multiplier,
+        "chargeowner_tariff": 0.20 * multiplier,
+        "transmissions_nettarif": 0.03 * multiplier,
+        "systemtarif": 0.09 * multiplier,
+        "elafgift": 0.05 * multiplier,
+        "additional_cost": 0.01 * multiplier,
+        "vat": 0.12 * multiplier,
+    }
+    assert prices[0].price == pytest.approx(0.60 * multiplier)
 
 
 @pytest.mark.asyncio
