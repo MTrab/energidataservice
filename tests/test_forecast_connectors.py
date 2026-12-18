@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.const import CONF_API_KEY, CONF_EMAIL, CONF_NAME
+from voluptuous import Invalid
 
 from custom_components.energidataservice import api, config_flow, forecasts
 from custom_components.energidataservice.const import (
@@ -150,6 +151,8 @@ async def test_forecast_selection_and_credentials(
     extras = await flow.async_step_enable_extras()
     schema = extras["data_schema"]
     assert schema({})[CONF_FORECAST_PROVIDER] == "carnot"
+    with pytest.raises(Invalid):
+        schema({CONF_FORECAST_PROVIDER: ["carnot", "public_forecast"]})
     single_region = await config_flow.energidataservice_config_option_extras(
         hass, {**options, CONF_AREA: "DK2"}
     )
