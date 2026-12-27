@@ -74,7 +74,12 @@ class RegionHandler:
         self._country = self.country_from_region(self._region)
         self._currency = self.get_country_currency(self._country)
         self._description = self.region_to_description(self._region)
-        self._vat = self.get_country_vat(self._country)
+        # VAT is per region, not per country (e.g. NO4 is VAT exempt).
+        self._vat = (
+            float(REGIONS[self._region][3])
+            if self._region in REGIONS
+            else self.get_country_vat(self._country)
+        )
         if currency_override is not None:
             self.currency = Currency(CURRENCY_LIST[currency_override])
         else:
