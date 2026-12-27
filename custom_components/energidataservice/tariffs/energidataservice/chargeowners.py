@@ -175,6 +175,12 @@ CHARGEOWNERS = {
         "type": ["STR-NT-03", "STR-NT-02"],
         "chargetype": ["D03"],
     },
+    "Læsø Elnet": {
+        "gln": "5790001103460",
+        "company": "Læsø Elnet A/S",
+        "type": ["43100"],
+        "chargetype": ["D03"],
+    },
     "Grindsted Elnet": {
         "gln": "5790000681105",
         "company": "Grindsted Elnet A/S",
