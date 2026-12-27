@@ -1,4 +1,4 @@
-"""Regression test: N1 (Kongerslev) charge owner is selectable."""
+"""Regression tests for Danish charge owners."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from custom_components.energidataservice.tariffs.energidataservice.chargeowners 
 # extra identical-price code would double-count that owner's tariff.
 EXPECTED = {
     "N1 (Kongerslev)": ("5790002502699", ["C-Tarif"], ["D03"]),
+    "Konstant (245)": ("5790000683345", ["C_FBTNTR_B", "C_FBTNTR_R"], ["D03"]),
+    "Hjerting Transformatorforening": ("5790001095376", ["C-Tarif"], ["D03"]),
 }
 
 

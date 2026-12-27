@@ -75,9 +75,26 @@ class RegionHandler:
         self._currency = self.get_country_currency(self._country)
         self._description = self.region_to_description(self._region)
         self._vat = self.get_country_vat(self._country)
-        if currency_override is not None:
+        if currency_override is not None and currency_override in CURRENCY_LIST:
             self.currency = Currency(CURRENCY_LIST[currency_override])
+        elif currency_override is not None and currency_override in _CONVERTER.currencies:
+            # Supported by the converter but not in the hardcoded list
+            # (e.g. GBP, CHF): use the code as its own symbol instead of
+            # crashing setup with a KeyError.
+            self.currency = Currency(
+                {
+                    "name": currency_override,
+                    "symbol": currency_override,
+                    "cent": f"{currency_override} cent",
+                }
+            )
         else:
+            if currency_override is not None:
+                _LOGGER.warning(
+                    "Unsupported currency %s, falling back to %s",
+                    currency_override,
+                    self._currency["name"] if self._currency else None,
+                )
             self.currency = Currency(self._currency)
 
     def set_api_region(self, region: str) -> None:

@@ -175,6 +175,18 @@ CHARGEOWNERS = {
         "type": ["STR-NT-03", "STR-NT-02"],
         "chargetype": ["D03"],
     },
+    "Hjerting Transformatorforening": {
+        "gln": "5790001095376",
+        "company": "Hjerting Transformatorforening",
+        "type": ["C-Tarif"],
+        "chargetype": ["D03"],
+    },
+    "Konstant (245)": {
+        "gln": "5790000683345",
+        "company": "Konstant Net A/S - 245",
+        "type": ["C_FBTNTR_B", "C_FBTNTR_R"],
+        "chargetype": ["D03"],
+    },
     "N1 (Kongerslev)": {
         "gln": "5790002502699",
         "company": "N1 A/S - 016",
