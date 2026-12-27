@@ -181,6 +181,12 @@ CHARGEOWNERS = {
         "type": ["C-Tarif"],
         "chargetype": ["D03"],
     },
+    "Konstant (245)": {
+        "gln": "5790000683345",
+        "company": "Konstant Net A/S - 245",
+        "type": ["C_FBTNTR_B", "C_FBTNTR_R"],
+        "chargetype": ["D03"],
+    },
     "Grindsted Elnet": {
         "gln": "5790000681105",
         "company": "Grindsted Elnet A/S",
