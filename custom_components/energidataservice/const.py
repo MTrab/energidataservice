@@ -79,8 +79,8 @@ UPDATE_EDS = "eds_update_{}"
 UPDATE_EDS_5MIN = "eds_5m_update_{}"
 
 # Multiplier mappings
-UNIT_TO_MULTIPLIER = {"MWh": 0, "kWh": 1000, "Wh": 1000000}
-MULTIPLIER_TO_UNIT = {0: "MWh", 1000: "kWh", 1000000: "Wh"}
+UNIT_TO_MULTIPLIER = {"MWh": 1, "kWh": 1000, "Wh": 1000000}
+MULTIPLIER_TO_UNIT = {1: "MWh", 1000: "kWh", 1000000: "Wh"}
 CENT_MULTIPLIER = 100
 
 # Currency settings
