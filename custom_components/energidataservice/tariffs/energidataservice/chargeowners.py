@@ -123,7 +123,7 @@ CHARGEOWNERS = {
     },
     "El-net Kongerslev": {
         "gln": "5790002502699",
-        "company": "El-net Kongerslev A/S",
+        "company": "N1 A/S - 016",
         "type": ["C-Tarif"],
         "chargetype": ["D03"],
     },
@@ -173,6 +173,12 @@ CHARGEOWNERS = {
         "gln": "5790001088309",
         "company": "Forsyning Elnet A/S",
         "type": ["STR-NT-03", "STR-NT-02"],
+        "chargetype": ["D03"],
+    },
+    "N1 (Kongerslev)": {
+        "gln": "5790002502699",
+        "company": "N1 A/S - 016",
+        "type": ["C-Tarif"],
         "chargetype": ["D03"],
     },
     "Grindsted Elnet": {
