@@ -79,8 +79,8 @@ UPDATE_EDS = "eds_update_{}"
 UPDATE_EDS_5MIN = "eds_5m_update_{}"
 
 # Multiplier mappings
-UNIT_TO_MULTIPLIER = {"MWh": 0, "kWh": 1000, "Wh": 1000000}
-MULTIPLIER_TO_UNIT = {0: "MWh", 1000: "kWh", 1000000: "Wh"}
+UNIT_TO_MULTIPLIER = {"MWh": 1, "kWh": 1000, "Wh": 1000000}
+MULTIPLIER_TO_UNIT = {1: "MWh", 1000: "kWh", 1000000: "Wh"}
 CENT_MULTIPLIER = 100
 
 # Currency settings
@@ -109,6 +109,11 @@ CURRENCY_LIST = {
         "name": "USD",
         "symbol": "$",
         "cent": "¢",
+    },
+    "PLN": {
+        "name": "PLN",
+        "symbol": "zł",
+        "cent": "gr",
     },
     "NONE": {
         "name": "NONE",
@@ -142,6 +147,7 @@ REGIONS = {
     "AT": [CURRENCY_LIST["EUR"], "Austria", "Austria", 0.20],
     "DE": [CURRENCY_LIST["EUR"], "Germany", "Germany", 0.19],
     "LU": [CURRENCY_LIST["EUR"], "Luxemburg", "Luxemburg", 0.08],
+    "PL": [CURRENCY_LIST["PLN"], "Poland", "Poland", 0.23],
     "FIXED": [CURRENCY_LIST["NONE"], "Fixed Price", "Fixed Price", 0.0],
 }
 
