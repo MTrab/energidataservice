@@ -20,6 +20,7 @@ REGIONS = {
     "AT",
     "DE",
     "LU",
+    "PL",
     "DK1",
     "DK2",
 }
