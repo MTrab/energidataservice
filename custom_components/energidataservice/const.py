@@ -110,6 +110,11 @@ CURRENCY_LIST = {
         "symbol": "$",
         "cent": "¢",
     },
+    "PLN": {
+        "name": "PLN",
+        "symbol": "zł",
+        "cent": "gr",
+    },
     "NONE": {
         "name": "NONE",
         "symbol": "NONE",
@@ -142,6 +147,7 @@ REGIONS = {
     "AT": [CURRENCY_LIST["EUR"], "Austria", "Austria", 0.20],
     "DE": [CURRENCY_LIST["EUR"], "Germany", "Germany", 0.19],
     "LU": [CURRENCY_LIST["EUR"], "Luxemburg", "Luxemburg", 0.08],
+    "PL": [CURRENCY_LIST["PLN"], "Poland", "Poland", 0.23],
     "FIXED": [CURRENCY_LIST["NONE"], "Fixed Price", "Fixed Price", 0.0],
 }
 
