@@ -10,6 +10,7 @@ from custom_components.energidataservice.tariffs.energidataservice.chargeowners 
 # The codes matter: async_get_tariffs sums every matching record, so an
 # extra identical-price code would double-count that owner's tariff.
 EXPECTED = {
+    "Læsø Elnet": ("5790001103460", ["43100"], ["D03"]),
     "N1 (Kongerslev)": ("5790002502699", ["C-Tarif"], ["D03"]),
     "Konstant (245)": ("5790000683345", ["C_FBTNTR_B", "C_FBTNTR_R"], ["D03"]),
     "Hjerting Transformatorforening": ("5790001095376", ["C-Tarif"], ["D03"]),
