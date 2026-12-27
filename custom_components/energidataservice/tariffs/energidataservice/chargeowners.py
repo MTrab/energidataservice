@@ -175,6 +175,12 @@ CHARGEOWNERS = {
         "type": ["STR-NT-03", "STR-NT-02"],
         "chargetype": ["D03"],
     },
+    "Hjerting Transformatorforening": {
+        "gln": "5790001095376",
+        "company": "Hjerting Transformatorforening",
+        "type": ["C-Tarif"],
+        "chargetype": ["D03"],
+    },
     "Grindsted Elnet": {
         "gln": "5790000681105",
         "company": "Grindsted Elnet A/S",
