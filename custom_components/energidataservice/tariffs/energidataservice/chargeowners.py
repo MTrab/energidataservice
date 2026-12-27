@@ -199,6 +199,12 @@ CHARGEOWNERS = {
         "type": ["43100"],
         "chargetype": ["D03"],
     },
+    "Kimbrer Elnet": {
+        "gln": "5790001095239",
+        "company": "Kimbrer Elnet A/S",
+        "type": ["C-Tarif"],
+        "chargetype": ["D03"],
+    },
     "Grindsted Elnet": {
         "gln": "5790000681105",
         "company": "Grindsted Elnet A/S",
