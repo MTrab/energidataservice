@@ -190,3 +190,50 @@ async def test_forecast_selection_and_credentials(
     settings = result["data" if options_flow else "options"]
     assert not settings[CONF_ENABLE_FORECAST]
     assert schedule.call_count == (3 if options_flow else 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("options_flow", [False, True])
+async def test_forecast_credentials_validation_errors_and_retry(
+    hass, providers, monkeypatch, options_flow
+):
+    """Both flows reject bad credentials, report outages, then accept a retry."""
+    options = {
+        CONF_NAME: "Test sensor",
+        CONF_AREA: "DK1",
+        CONF_COUNTRY: "Denmark",
+        CONF_ENABLE_FORECAST: True,
+        CONF_FORECAST_PROVIDER: "carnot",
+        CONF_EMAIL: "existing-user",
+        CONF_API_KEY: "existing-key",
+    }
+    validator = AsyncMock(side_effect=["invalid", "unavailable", "ok"])
+    monkeypatch.setattr(carnot, "async_validate_credentials", validator)
+    monkeypatch.setattr(config_flow, "async_call_later", Mock())
+
+    if options_flow:
+        entry = SimpleNamespace(options=options, data={CONF_NAME: options[CONF_NAME]})
+        hass.config_entries.async_get_known_entry = Mock(return_value=entry)
+        flow = config_flow.EnergidataserviceOptionsFlowHandler(entry)
+        flow.handler = "test"
+    else:
+        flow = config_flow.EnergidataserviceConfigFlow()
+        flow.user_input = dict(options)
+    flow.hass = hass
+
+    credentials = {CONF_EMAIL: "user@example.com", CONF_API_KEY: "wrong-key"}
+    result = await flow.async_step_forecast_credentials(credentials)
+    assert result["step_id"] == "forecast_credentials"
+    assert result["errors"] == {"base": "invalid_forecast_credentials"}
+
+    result = await flow.async_step_forecast_credentials(credentials)
+    assert result["step_id"] == "forecast_credentials"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    result = await flow.async_step_forecast_credentials(
+        {CONF_EMAIL: "user@example.com", CONF_API_KEY: "right-key"}
+    )
+    assert result["type"] == "create_entry"
+    settings = result["data"] if options_flow else result["options"]
+    assert settings[CONF_API_KEY] == "right-key"
+    assert validator.await_count == 3

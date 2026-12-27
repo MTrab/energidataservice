@@ -124,7 +124,14 @@ class Connector:
                 )
             elif resp.status == 200:
                 res = await resp.json()
-                return prepare_data(res.get("predictions"), self._tz)
+                predictions = res.get("predictions")
+                if predictions is None:
+                    _LOGGER.warning(
+                        "Carnot API response contained no predictions, "
+                        "no forecast available"
+                    )
+                    return None
+                return prepare_data(predictions, self._tz)
             else:
                 _LOGGER.error("API returned error %s", str(resp.status))
 
