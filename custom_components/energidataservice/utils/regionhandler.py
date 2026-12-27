@@ -74,10 +74,17 @@ class RegionHandler:
         self._country = self.country_from_region(self._region)
         self._currency = self.get_country_currency(self._country)
         self._description = self.region_to_description(self._region)
-        self._vat = self.get_country_vat(self._country)
+        # VAT is per region, not per country (e.g. NO4 is VAT exempt).
+        self._vat = (
+            float(REGIONS[self._region][3])
+            if self._region in REGIONS
+            else self.get_country_vat(self._country)
+        )
         if currency_override is not None and currency_override in CURRENCY_LIST:
             self.currency = Currency(CURRENCY_LIST[currency_override])
-        elif currency_override is not None and currency_override in _CONVERTER.currencies:
+        elif (
+            currency_override is not None and currency_override in _CONVERTER.currencies
+        ):
             # Supported by the converter but not in the hardcoded list
             # (e.g. GBP, CHF): use the code as its own symbol instead of
             # crashing setup with a KeyError.
