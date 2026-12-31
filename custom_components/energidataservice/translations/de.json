@@ -1,7 +1,9 @@
 {
     "config": {
         "error": {
-            "invalid_template": "Die Vorlage für die Zusatzkosten ist ungültig, siehe {github_url}"
+            "invalid_template": "Die Vorlage für die Zusatzkosten ist ungültig, siehe {github_url}",
+            "invalid_forecast_credentials": "Der Prognoseanbieter hat deine Zugangsdaten abgelehnt. Prüfe sie und versuche es erneut.",
+            "cannot_connect": "Der Prognoseanbieter ist nicht erreichbar. Versuche es später erneut."
         },
         "abort": {
             "already_configured": "Der angegebene Name existiert bereits!"
@@ -39,7 +41,8 @@
                 "title": "API-Anmeldeinformationen für {provider} ({forecast_url})",
                 "data": {
                     "email": "E-Mail",
-                    "api_key": "API-Schlüssel"
+                    "api_key": "API-Schlüssel",
+                    "spotforecast_api_key": "API-Schlüssel"
                 },
                 "description": "Siehe {forecast_url}"
             },
@@ -63,7 +66,9 @@
     },
     "options": {
         "error": {
-            "invalid_template": "Die Vorlage für die Zusatzkosten ist ungültig, siehe {github_url}"
+            "invalid_template": "Die Vorlage für die Zusatzkosten ist ungültig, siehe {github_url}",
+            "invalid_forecast_credentials": "Der Prognoseanbieter hat deine Zugangsdaten abgelehnt. Prüfe sie und versuche es erneut.",
+            "cannot_connect": "Der Prognoseanbieter ist nicht erreichbar. Versuche es später erneut."
         },
         "abort": {
             "already_configured": "Der angegebene Name existiert bereits!"
@@ -93,7 +98,8 @@
                 "title": "API-Anmeldeinformationen für {provider} ({forecast_url})",
                 "data": {
                     "email": "E-Mail",
-                    "api_key": "API-Schlüssel"
+                    "api_key": "API-Schlüssel",
+                    "spotforecast_api_key": "API-Schlüssel"
                 },
                 "description": "Siehe {forecast_url}"
             },

@@ -1,7 +1,9 @@
 {
     "config": {
         "error": {
-            "invalid_template": "Skabelonen til ekstra omkostninger er ikke gyldig, check {github_url}"
+            "invalid_template": "Skabelonen til ekstra omkostninger er ikke gyldig, check {github_url}",
+            "invalid_forecast_credentials": "Prognoseudbyderen afviste dine API-oplysninger. Kontrollér dem, og prøv igen.",
+            "cannot_connect": "Kunne ikke oprette forbindelse til prognoseudbyderen. Prøv igen senere."
         },
         "abort": {
             "already_configured": "Det angivede navn eksisterer allerede!"
@@ -40,7 +42,8 @@
                 "title": "API-oplysninger til {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
-                    "api_key": "API-key"
+                    "api_key": "API-key",
+                    "spotforecast_api_key": "API-nøgle"
                 },
                 "description": "Se mere på {forecast_url}"
             },
@@ -64,7 +67,9 @@
     },
     "options": {
         "error": {
-            "invalid_template": "Skabelonen til ekstra omkostninger er ikke gyldig, check {github_url}"
+            "invalid_template": "Skabelonen til ekstra omkostninger er ikke gyldig, check {github_url}",
+            "invalid_forecast_credentials": "Prognoseudbyderen afviste dine API-oplysninger. Kontrollér dem, og prøv igen.",
+            "cannot_connect": "Kunne ikke oprette forbindelse til prognoseudbyderen. Prøv igen senere."
         },
         "abort": {
             "already_configured": "Det angivede navn eksisterer allerede!"
@@ -95,7 +100,8 @@
                 "title": "API-oplysninger til {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
-                    "api_key": "API-key"
+                    "api_key": "API-key",
+                    "spotforecast_api_key": "API-nøgle"
                 },
                 "description": "Se mere på {forecast_url}"
             },

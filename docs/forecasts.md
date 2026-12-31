@@ -20,3 +20,14 @@ For providers that need credentials, define `config_schema(options)` and
 Carnot supports DK1 and DK2. It returns spot price predictions in DKK per MWh from
 `https://whale-app-dquqw.ondigitalocean.app/openapi/get_predict`. Requests use the
 `apikey` and `username` headers with credentials from [Carnot](https://www.carnot.dk).
+
+## Spotforecast.eu
+
+Spotforecast.eu supports AT, BE, DE, DK1, DK2, EE, FI, FR, LT, LV, NL, PL,
+SE3, and SE4. It provides hourly price forecasts in EUR/MWh for up to seven
+days, subject to the API key's plan.
+
+Requests to `https://api.spotforecast.eu/v1/forecast` use the `X-API-Key`
+header with a key from [Spotforecast.eu](https://spotforecast.eu/en/signup).
+The connector keeps the modelled prices and skips published market prices.
+[API specification](https://api.spotforecast.eu/v1/openapi.json).

@@ -9,12 +9,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, CONF_EMAIL, CONF_UNIQUE_ID
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import CONF_SPOTFORECAST_API_KEY, DOMAIN
 
 TO_REDACT = {
     CONF_UNIQUE_ID,
     CONF_API_KEY,
     CONF_EMAIL,
+    CONF_SPOTFORECAST_API_KEY,
 }
 
 
