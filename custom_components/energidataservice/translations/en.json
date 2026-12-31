@@ -2,7 +2,7 @@
     "config": {
         "error": {
             "invalid_template": "The additional cost template is invalid, check {github_url}",
-            "invalid_forecast_credentials": "The forecast credentials were rejected, check your email and API key",
+            "invalid_forecast_credentials": "The forecast provider rejected your credentials. Check them and try again.",
             "cannot_connect": "Could not reach the forecast provider, try again later"
         },
         "abort": {
@@ -43,7 +43,8 @@
                 "title": "API credentials for {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
-                    "api_key": "API-key"
+                    "api_key": "API-key",
+                    "spotforecast_api_key": "API key"
                 },
                 "description": "See {forecast_url}"
             },
@@ -68,7 +69,7 @@
     "options": {
         "error": {
             "invalid_template": "The additional cost template is invalid, check {github_url}",
-            "invalid_forecast_credentials": "The forecast credentials were rejected, check your email and API key",
+            "invalid_forecast_credentials": "The forecast provider rejected your credentials. Check them and try again.",
             "cannot_connect": "Could not reach the forecast provider, try again later"
         },
         "abort": {
@@ -101,7 +102,8 @@
                 "title": "API credentials for {provider} ({forecast_url})",
                 "data": {
                     "email": "Email",
-                    "api_key": "API-key"
+                    "api_key": "API-key",
+                    "spotforecast_api_key": "API key"
                 },
                 "description": "See {forecast_url}"
             },

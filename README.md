@@ -4,7 +4,7 @@
 
 Energi Data Service for Home Assistant integrates Day Ahead spotprices for electricity, from the Energi Data Service API and provides fallback to Nord Pool if Energi Data Service for some reason does not have the given region.
 
-The integration adds posibility to get a 5 day price forecast for the next week thru [Carnot.dk](https://carnot.dk) and also supports automatic pull and addition of tariffs to the price by selecting your charge owner (net operator, and only supported for the regions listed [HERE](#supported-countries-and-functions))
+The integration can fetch price forecasts from [Carnot.dk](https://carnot.dk) or [Spotforecast.eu](https://spotforecast.eu). It can also fetch and add tariffs for your net operator in [supported regions](#supported-countries-and-functions).
 
 For additional Tips & Tricks, see the [wiki pages](https://github.com/MTrab/energidataservice/wiki) - this includes examples on how to [display prices in ApexChart](https://github.com/MTrab/energidataservice/wiki/Displaying-prices-in-Apexchart-card) and [some template examples](https://github.com/MTrab/energidataservice/wiki/How-to-add-costs-of-subscription-and-delivery%3F).
 
@@ -67,8 +67,8 @@ Add "Energi Data Service" integration *(If it doesn't show, try CTRL+F5 to force
 
 ### __Enable extra services__
 _This is only available for your country and region selections and number of available services may differ as well)_
-* AI forecasts from Carnot
-  * AI generated price forecasts for your selected region, provided by Carnot (requires registration and API key from Carnot - this is free of charge)
+* Price forecasts
+  * Available providers depend on your selected price region. Each provider requires its own API key.
 * Automatically fetch tariff data
   * Automatically fetch and add tariffs for your country/region selection
 
@@ -78,6 +78,9 @@ _This is only available for your country and region selections and number of ava
 If enabling forecasts from Carnot, you will need to aquire an API key from [Carnot.dk](https://carnot.dk) by creating a user account and from there request the key.
 
 <img src="assets/Carnot%20Credentials.png" alt="Carnot Credentials">
+
+### __API key for Spotforecast.eu__
+Choose Spotforecast.eu when enabling forecasts and enter the API key from your [Spotforecast.eu account](https://spotforecast.eu/en/signup). See the [forecast documentation](docs/forecasts.md#spotforecasteu) for supported zones.
 
 ### __Select net operator__
 If enabling automatic tariff data, then you'll need to select your net operator - this is _NOT_ the same as the company from which you buy your electric.<br/>
@@ -114,7 +117,7 @@ tomorrow_min | Lowest price of tomorrow, as an object containing the hour and th
 tomorrow_max | Highest price of tomorrow, as an object containing the hour and the price | Will be empty if tomorrow_valid is false
 tomorrow_mean | Mean price of tomorrow, as an object containing the hour and the price | Will be empty if tomorrow_valid is false
 attribution | Attribution as to where the data origins |
-forecast | Objects containing the forecast data in timestamp/price format | Only available if Carnot was selected during configuration
+forecast | Objects containing the forecast data in timestamp/price format | Available when a forecast provider is configured
 net_operator | The net operator selected for automatic tariff data | Only available if Automatic Tariff Data was selected during configuration
 tariffs | Object containing all tariffs used in calculations. additional_tariffs is added to all hours. tariffs is an array containing hourly tariffs | Only available if Automatic Tariff Data was selected during configuration
 
