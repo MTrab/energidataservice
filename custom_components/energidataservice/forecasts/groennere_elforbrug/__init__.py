@@ -1,4 +1,4 @@
-"""Grønnere Elforbrug forecast connector."""
+"""Smartere Elforbrug forecast connector."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ _LOGGER = getLogger(__name__)
 BASE_URL = (
     "https://raw.githubusercontent.com/solmoller/Spotprisprognose/main/prognose.json"
 )
-SOURCE_NAME = "Grønnere Elforbrug"
+SOURCE_NAME = "Smartere Elforbrug"
 DEFAULT_CURRENCY = "EUR"
 REQUEST_TIMEOUT = ClientTimeout(total=30)
 
@@ -23,7 +23,7 @@ __all__ = ["REGIONS", "Connector", "DEFAULT_CURRENCY"]
 
 
 class Connector:
-    """Grønnere Elforbrug forecast API."""
+    """Smartere Elforbrug forecast API."""
 
     def __init__(self, regionhandler, client, tz, _options, version) -> None:
         """Initialize the forecast connector."""
@@ -52,7 +52,7 @@ class Connector:
                     INTERVAL(float(entry["Price"]), timestamp.astimezone(self._tz))
                 )
         except (KeyError, TypeError, ValueError):
-            _LOGGER.warning("Invalid Grønnere Elforbrug forecast data for %s", region)
+            _LOGGER.warning("Invalid Smartere Elforbrug forecast data for %s", region)
             return None
 
         return prices

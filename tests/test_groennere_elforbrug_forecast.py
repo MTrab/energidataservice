@@ -1,4 +1,4 @@
-"""Tests for the Grønnere Elforbrug forecast connector."""
+"""Tests for the Smartere Elforbrug forecast connector."""
 
 from __future__ import annotations
 

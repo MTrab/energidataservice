@@ -4,7 +4,7 @@
 
 Energi Data Service for Home Assistant integrates Day Ahead spotprices for electricity, from the Energi Data Service API and provides fallback to Nord Pool if Energi Data Service for some reason does not have the given region.
 
-The integration supports price forecasts from Carnot and Grønnere Elforbrug for DK1 and DK2. It also supports automatic tariff data for selected [regions](#supported-countries-and-functions).
+The integration supports price forecasts from Carnot and Smartere Elforbrug for DK1 and DK2. It also supports automatic tariff data for selected [regions](#supported-countries-and-functions).
 
 For additional Tips & Tricks, see the [wiki pages](https://github.com/MTrab/energidataservice/wiki) - this includes examples on how to [display prices in ApexChart](https://github.com/MTrab/energidataservice/wiki/Displaying-prices-in-Apexchart-card) and [some template examples](https://github.com/MTrab/energidataservice/wiki/How-to-add-costs-of-subscription-and-delivery%3F).
 
@@ -68,7 +68,7 @@ Add "Energi Data Service" integration *(If it doesn't show, try CTRL+F5 to force
 ### __Enable extra services__
 _This is only available for your country and region selections and number of available services may differ as well)_
 * Price forecasts
-  * Choose one forecast provider for your region. [Carnot](https://carnot.dk) requires a free account and API key. [Grønnere Elforbrug](https://github.com/solmoller/Spotprisprognose) provides hourly forecasts without an API key.
+  * Choose one forecast provider for your region. [Carnot](https://carnot.dk) requires a free account and API key. [Smartere Elforbrug](https://github.com/solmoller/Spotprisprognose) provides hourly forecasts without an API key.
 * Automatically fetch tariff data
   * Automatically fetch and add tariffs for your country/region selection
 

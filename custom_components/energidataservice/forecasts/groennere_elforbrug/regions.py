@@ -1,3 +1,3 @@
-"""Define valid zones for Grønnere Elforbrug."""
+"""Define valid zones for Smartere Elforbrug."""
 
 REGIONS = ["DK1", "DK2"]
