@@ -596,7 +596,9 @@ class EnergidataserviceSensor(SensorEntity):
         # Update attributes
         if self._api.today:
             self._today_raw = self._price_breakdown_today
-            self._tomorrow_raw = self._price_breakdown_tomorrow
+            self._tomorrow_raw = (
+                self._price_breakdown_tomorrow if self._api.tomorrow else None
+            )
 
             self._today_min = self._get_specific(
                 "min", self._api.today, self._attr_suggested_display_precision
@@ -998,7 +1000,7 @@ class EnergidataserviceSensor(SensorEntity):
             template_value = 0
 
         try:
-            subtotal = spot_price + template_value + tariff_value
+            subtotal = spot_price + (template_value + tariff_value)
         except Exception:
             _LOGGER.debug(
                 "Price %s template value %s type %s dt %s tariff_value %s ",
@@ -1010,8 +1012,9 @@ class EnergidataserviceSensor(SensorEntity):
             )
             raise
 
+        # Preserve the total's operation order and rounding for existing consumers.
+        total = subtotal * float(1 + self._vat)
         vat = subtotal * self._vat
-        total = subtotal + vat
 
         if self._cent:
             spot_price *= CENT_MULTIPLIER

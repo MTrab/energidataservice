@@ -200,11 +200,22 @@ def test_format_list_does_not_mutate_shared_api_data() -> None:
     assert formatted[0].price == pytest.approx(RAW_PRICE * CONVERSION_FACTOR)
 
 
-@pytest.mark.parametrize("use_cent", [False, True], ids=["currency", "cent"])
-def test_price_breakdown_contains_every_component(use_cent: bool) -> None:
-    """Expose the total and every component in the selected denomination."""
+@pytest.mark.parametrize(
+    ("use_cent", "raw_price", "expected_price", "expected_vat"),
+    [
+        (False, 100, 0.60, 0.12),
+        (True, 100, 60.0, 12.0),
+        (False, 26, 0.508, 0.102),
+        (True, 26, 50.75, 10.15),
+    ],
+    ids=["currency", "cent", "currency-rounding", "cent-rounding"],
+)
+def test_price_breakdown_contains_every_component(
+    use_cent: bool, raw_price: float, expected_price: float, expected_vat: float
+) -> None:
+    """Expose each component and preserve the original total's rounding."""
     hass = ControlledHass()
-    raw_today = _raw_data(100)
+    raw_today = _raw_data(raw_price)
     sensor = _sensor(hass, raw_today)
     sensor._currency = "EUR"
     sensor._cent = use_cent
@@ -234,16 +245,16 @@ def test_price_breakdown_contains_every_component(use_cent: bool) -> None:
     multiplier = 100 if use_cent else 1
     assert breakdown[0] == {
         "hour": raw_today[0].time,
-        "price": 0.60 * multiplier,
-        "spot_price": 0.10 * multiplier,
+        "price": expected_price,
+        "spot_price": round(raw_price / 1000 * multiplier, 3),
         "chargeowner_tariff": 0.20 * multiplier,
         "transmissions_nettarif": 0.03 * multiplier,
         "systemtarif": 0.09 * multiplier,
         "elafgift": 0.05 * multiplier,
         "additional_cost": 0.01 * multiplier,
-        "vat": 0.12 * multiplier,
+        "vat": expected_vat,
     }
-    assert prices[0].price == pytest.approx(0.60 * multiplier)
+    assert round(prices[0].price, 3) == expected_price
 
 
 @pytest.mark.asyncio
